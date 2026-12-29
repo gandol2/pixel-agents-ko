@@ -120,15 +120,22 @@ export function checkLaunchAsks(
   return checked({ bypassPermissions: false, permissionMode: mode });
 }
 
+/** What is wrong with a Nickname (a launch's, or rename_agent's), or null. */
+export function nicknameProblem(asked: string): string | null {
+  const nickname = asked.trim();
+  if (!nickname) return 'A nickname needs at least one visible character: leave it out for none.';
+  if (nickname.length > NICKNAME_MAX_LENGTH) {
+    return `A nickname is at most ${NICKNAME_MAX_LENGTH} characters.`;
+  }
+  if (CONTROL_CHARS.test(nickname)) return 'A nickname is one line of plain text.';
+  return null;
+}
+
 /** What is wrong with a launch's own words (Nickname, model, first message), or null. */
 function wordsProblem(asks: LaunchAsks): string | null {
   if (asks.nickname !== undefined) {
-    const nickname = asks.nickname.trim();
-    if (!nickname) return 'A nickname needs at least one visible character: leave it out for none.';
-    if (nickname.length > NICKNAME_MAX_LENGTH) {
-      return `A nickname is at most ${NICKNAME_MAX_LENGTH} characters.`;
-    }
-    if (CONTROL_CHARS.test(nickname)) return 'A nickname is one line of plain text.';
+    const problem = nicknameProblem(asks.nickname);
+    if (problem) return problem;
   }
   if (asks.model !== undefined && !MODEL_NAME.test(asks.model)) {
     return `${asks.model} is not a model name (a model id or alias, like the CLI's --model takes).`;

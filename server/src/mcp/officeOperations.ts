@@ -117,6 +117,11 @@ export interface AgentsView {
   listAgents(): OfficeAgent[];
   /** Whether an agent with this id is in the office. */
   hasAgent(id: number): boolean;
+  /** Give a main agent another Nickname: saved, and shown in every office. */
+  renameAgent(
+    id: number,
+    nickname: string,
+  ): { ok: true; nickname: string } | { ok: false; reason: string };
 }
 
 /** The layout: read, described, and edited by agents. */

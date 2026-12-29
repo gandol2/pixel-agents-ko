@@ -17,6 +17,7 @@ import { openPcShell } from './openPcShell.js';
 import { pictureLayout } from './pictureLayout.js';
 import { readAgentTerminal } from './readAgentTerminal.js';
 import { readPcShell } from './readPcShell.js';
+import { renameAgent } from './renameAgent.js';
 import { sendMessage } from './sendMessage.js';
 import { tutorial } from './tutorial.js';
 import { typeInPcShell } from './typeInPcShell.js';
@@ -41,6 +42,7 @@ export const OFFICE_TOOLS: readonly OfficeTool[] = [
   visit,
   launchAgent,
   closeAgent,
+  renameAgent,
   listPcShells,
   openPcShell,
   readPcShell,

@@ -225,9 +225,12 @@ function useTempHome(
   let workspace = '';
   const saved: Record<string, string | undefined> = {};
   beforeEach(() => {
-    for (const key of ['HOME', 'PATH', ...Object.keys(env)]) saved[key] = process.env[key];
+    for (const key of ['HOME', 'USERPROFILE', 'PATH', ...Object.keys(env)]) {
+      saved[key] = process.env[key];
+    }
     home = fs.mkdtempSync(path.join(os.tmpdir(), `${name}-`));
     process.env.HOME = home;
+    process.env.USERPROFILE = home; // os.homedir() on Windows.
     for (const [key, value] of Object.entries(env)) process.env[key] = value;
     workspace = path.join(
       fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `${name}-ws-`))),
@@ -383,6 +386,12 @@ export function useStandaloneOffice(options: StandaloneOfficeOptions = {}): Stan
     fs.writeFileSync(path.join(bin, 'claude'), `#!/bin/sh\nexec "${MOCK_CLAUDE}" "$@"\n`, {
       mode: 0o755,
     });
+    if (process.platform === 'win32') {
+      fs.writeFileSync(
+        path.join(bin, 'claude.cmd'),
+        `@echo off\r\ncall "${path.resolve(MOCK_CLAUDE)}.cmd" %*\r\n`,
+      );
+    }
     process.env.PATH = `${bin}${path.delimiter}${process.env.PATH ?? ''}`;
     options.prepare?.(d);
   });

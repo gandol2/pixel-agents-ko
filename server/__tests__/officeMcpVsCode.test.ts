@@ -243,6 +243,7 @@ describe('the Pixel Office MCP in a VS Code office (composed embedded server, fa
       'read_agent_terminal',
       'send_message',
       'visit',
+      'rename_agent',
     ]);
 
     // Unanswered: a launch runs the CLI with no MCP.

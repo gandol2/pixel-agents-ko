@@ -25,6 +25,7 @@ export type ServerMessage =
   | SubagentToolPermission
   | AgentTeamInfo
   | AgentWorktreeChanged
+  | AgentNicknameChanged
   | AgentContextUsage
   | AgentVisit
   | AgentMessageShow
@@ -279,6 +280,12 @@ export interface AgentWorktreeChanged {
   type: 'agentWorktreeChanged';
   id: number;
   worktree?: AgentWorktree;
+}
+
+export interface AgentNicknameChanged {
+  type: 'agentNicknameChanged';
+  id: number;
+  nickname: string;
 }
 
 export interface AgentContextUsage {

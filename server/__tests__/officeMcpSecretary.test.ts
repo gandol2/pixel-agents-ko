@@ -49,6 +49,23 @@ describe('the secretary (composed server, mock-claude in a PTY)', () => {
     expect(h.store.get(id)).toMatchObject({ nickname: '김대리' });
     expect(h.store.get(id)!.launchedBy).toBeUndefined();
 
+    const heard: Array<Record<string, unknown>> = [];
+    const listen = (message: Record<string, unknown>) => heard.push(message);
+    h.store.on('broadcast', listen);
+    const sessionId = h.store.get(id)!.sessionId;
+    expect(
+      await h.callJson(client, 'rename_agent', { agent_id: id, nickname: ' [인테리어업자] ' }),
+    ).toEqual({ agent_id: id, nickname: '[인테리어업자]' });
+    h.store.off('broadcast', listen);
+    expect(h.store.get(id)).toMatchObject({ nickname: '[인테리어업자]', sessionId });
+    expect(heard).toContainEqual({ type: 'agentNicknameChanged', id, nickname: '[인테리어업자]' });
+    for (const nickname of ['  ', 'x'.repeat(33), 'a\nb']) {
+      const refused = await h.callJson(client, 'rename_agent', { agent_id: id, nickname });
+      expect(refused.error).toMatch(/nickname/);
+    }
+    expect((await h.callJson(client, 'rename_agent', { nickname: 'x' })).error).toMatch(/No agent/);
+    expect(h.store.get(id)).toMatchObject({ nickname: '[인테리어업자]' });
+
     h.store.setAgentStatus(id, { active: true });
     expect(await h.sendMessage(client, { to: [id], text: 'hi' })).toEqual([
       { agent_id: id, delivered: true },

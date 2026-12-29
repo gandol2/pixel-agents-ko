@@ -5,9 +5,11 @@
  */
 
 import type { HookProvider } from '../../../core/src/provider.js';
+import { agentNicknameChangedMessage } from '../agentMessages.js';
 import type { AgentStateStore } from '../agentStateStore.js';
 import { getCharacterProfiles } from '../characterProfilesStore.js';
 import { hasPromotedBackgroundAgent } from '../teamUtils.js';
+import { nicknameProblem } from '../terminal/launchAsks.js';
 import type { AgentState } from '../types.js';
 import { currentVisit } from '../visits.js';
 import { type OfficeFacts, officeSnapshot } from './officeFacts.js';
@@ -108,6 +110,21 @@ export function createAgentsView(
 
   return {
     hasAgent: (id) => store.has(id),
+
+    renameAgent(id, asked) {
+      const agent = store.get(id);
+      if (!agent) return { ok: false, reason: `No agent ${id} in the office (see list_agents).` };
+      if (agent.leadAgentId !== undefined) {
+        return { ok: false, reason: `Agent ${id} is a Teammate: its lead named it.` };
+      }
+      const problem = nicknameProblem(asked);
+      if (problem) return { ok: false, reason: problem };
+      const nickname = asked.trim();
+      agent.nickname = nickname;
+      store.persist();
+      store.broadcast({ ...agentNicknameChangedMessage(id, nickname) });
+      return { ok: true, nickname };
+    },
 
     listAgents() {
       const office = officeSnapshot(facts);

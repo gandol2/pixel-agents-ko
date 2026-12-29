@@ -967,6 +967,9 @@ export function useExtensionMessages(
         // label and card follow (the card re-renders with the agent list).
         os.setAgentWorktree(msg.id as number, msg.worktree as AgentWorktree | undefined);
         setAgents((prev) => [...prev]);
+      } else if (msg.type === 'agentNicknameChanged') {
+        os.setAgentNickname(msg.id as number, msg.nickname as string);
+        setAgents((prev) => [...prev]);
       } else if (msg.type === 'agentContextUsage') {
         const id = msg.id as number;
         os.setAgentContext(id, msg.contextTokens as number, msg.maxContextTokens as number);

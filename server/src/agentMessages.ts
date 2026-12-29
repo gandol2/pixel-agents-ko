@@ -1,4 +1,8 @@
-import type { AgentWorktree, AgentWorktreeChanged } from '../../core/src/messages.js';
+import type {
+  AgentNicknameChanged,
+  AgentWorktree,
+  AgentWorktreeChanged,
+} from '../../core/src/messages.js';
 import type { AgentState } from './types.js';
 
 /**
@@ -38,6 +42,11 @@ function officeWorktree(agent: AgentState): AgentWorktree | undefined {
 export function agentWorktreeChangedMessage(id: number, agent: AgentState): AgentWorktreeChanged {
   const worktree = officeWorktree(agent);
   return { type: 'agentWorktreeChanged', id, ...(worktree ? { worktree } : {}) };
+}
+
+/** `agentNicknameChanged`: a running agent got another Nickname (rename_agent). */
+export function agentNicknameChangedMessage(id: number, nickname: string): AgentNicknameChanged {
+  return { type: 'agentNicknameChanged', id, nickname };
 }
 
 /**

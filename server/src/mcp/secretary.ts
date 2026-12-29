@@ -33,6 +33,7 @@ export const SECRETARY_TOOLS: ReadonlySet<string> = new Set([
   'launch_agent',
   'send_message',
   'close_agent',
+  'rename_agent',
   'list_directories',
   'list_characters',
   'get_layout',

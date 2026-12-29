@@ -100,6 +100,8 @@ components:
         - $ref: '#/components/schemas/AgentTeamInfo'
         # Worktree an agent moved into or out of
         - $ref: '#/components/schemas/AgentWorktreeChanged'
+        # Nickname changed while running
+        - $ref: '#/components/schemas/AgentNicknameChanged'
         # Context window
         - $ref: '#/components/schemas/AgentContextUsage'
         # Visits (a character sent somewhere through the Pixel Office MCP)
@@ -576,6 +578,21 @@ components:
           type: integer
         worktree:
           $ref: '#/components/schemas/AgentWorktree'
+
+    AgentNicknameChanged:
+      description: |
+        A running agent got another Nickname (the Pixel Office MCP's
+        rename_agent): its label and card follow.
+      type: object
+      additionalProperties: false
+      required: [type, id, nickname]
+      properties:
+        type:
+          const: agentNicknameChanged
+        id:
+          type: integer
+        nickname:
+          type: string
 
     AgentContextUsage:
       description: |
