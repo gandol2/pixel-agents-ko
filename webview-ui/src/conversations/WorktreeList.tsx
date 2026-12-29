@@ -9,7 +9,7 @@ import { PixelIcon } from '../components/ui/PixelIcon.js';
 import type { PixelIconName } from '../components/ui/pixelIcons.js';
 import { Count, WorktreeChoices } from '../components/WorktreeDecisionDialog.js';
 import { MUGSHOT_CROP_SIDE_PX, WORKTREE_ROW_BUTTON_PX } from '../constants.js';
-import { isNamelessAgent } from '../office/nameless.js';
+import { ghostAgent } from '../office/nameless.js';
 import { transport } from '../transport/index.js';
 import {
   count,
@@ -149,7 +149,7 @@ export function WorktreeList({
                 <CharacterMugShot
                   palette={worktree.palette}
                   repeat={worktree.repeat ?? 0}
-                  nameless={isNamelessAgent(worktree.agentId)}
+                  ghost={ghostAgent(worktree.agentId)}
                   zoom={1}
                   facing="right"
                 />

@@ -1,6 +1,8 @@
 import { SEATED_FRAME, SHEET_FRAMES } from '../../../../core/src/assets/seatedFrame.js';
 import { DEFAULT_CHARACTER_PROFILES } from '../../../../core/src/defaultCharacterProfiles.js';
 import type { SpeechBubbleKind } from '../agentLabelView.js';
+import { ghostSheet } from '../ghostSprites.js';
+import type { Ghost } from '../nameless.js';
 import type { Direction, SpriteData } from '../types.js';
 import { Direction as Dir } from '../types.js';
 import bubblePermissionData from './bubble-permission.json';
@@ -37,7 +39,7 @@ export const BUBBLE_HEART_SPRITE: SpriteData = resolveBubbleSprite(bubblePetData
 // Loaded character sprites (from PNG assets)
 // ════════════════════════════════════════════════════════════════
 
-interface LoadedCharacterData {
+export interface LoadedCharacterData {
   down: SpriteData[];
   up: SpriteData[];
   right: SpriteData[];
@@ -78,13 +80,6 @@ export function setCharacterTemplates(
  */
 export function getLoadedCharacterCount(): number {
   return loadedCharacters ? loadedCharacters.length : DEFAULT_CHARACTER_PROFILES.length;
-}
-
-/** The nameless's sheet (nameless.ts), open-eyed and shut; none until the cast renders. */
-let nameless: { open: LoadedCharacterData; shut: LoadedCharacterData | null } | null = null;
-
-export function setNamelessTemplates(next: typeof nameless): void {
-  nameless = next;
 }
 
 let templatesVersion = 0;
@@ -138,21 +133,20 @@ export function getCharacterSprites(
   paletteIndex: number,
   repeat = 0,
   blink = false,
-  asNameless = false,
+  ghost?: Ghost,
 ): CharacterSprites {
-  const bare = asNameless ? nameless : null;
-  const cacheKey = bare
-    ? `nameless:${blink ? 1 : 0}`
+  const cacheKey = ghost
+    ? `ghost:${ghost.color}:${blink ? 1 : 0}`
     : `${paletteIndex}:${repeat}:${blink ? 1 : 0}`;
   const cached = spriteCache.get(cacheKey);
   if (cached) return cached;
 
   let sprites: CharacterSprites;
 
-  if (bare || loadedCharacters) {
+  if (ghost || loadedCharacters) {
     let char: LoadedCharacterData;
-    if (bare) {
-      char = (blink ? bare.shut : null) ?? bare.open;
+    if (ghost) {
+      char = ghostSheet(ghost.color, blink);
     } else {
       // Use pre-colored character sprites directly (no palette swapping)
       const loaded = loadedCharacters!;

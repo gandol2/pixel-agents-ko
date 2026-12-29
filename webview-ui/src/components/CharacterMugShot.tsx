@@ -6,6 +6,7 @@ import {
   MUGSHOT_CROP_TOP_ROW,
   MUGSHOT_RENDER_ZOOM,
 } from '../constants.js';
+import type { Ghost } from '../office/nameless.js';
 import { getCachedSprite } from '../office/sprites/spriteCache.js';
 import {
   getCharacterSprites,
@@ -17,8 +18,8 @@ import { Direction } from '../office/types.js';
 interface CharacterMugShotProps {
   palette: number;
   repeat: number;
-  /** The agent has no Nickname: draw it as the nameless (office/nameless.ts). */
-  nameless?: boolean;
+  /** The agent has no Nickname: draw it as this ghost (office/nameless.ts). */
+  ghost?: Ghost;
   /** Sprite pixels to CSS pixels, a whole number. Defaults to MUGSHOT_RENDER_ZOOM. */
   zoom?: number;
   /** First sprite row of the crop. Defaults to MUGSHOT_CROP_TOP_ROW. */
@@ -39,7 +40,7 @@ interface CharacterMugShotProps {
 export function CharacterMugShot({
   palette,
   repeat,
-  nameless = false,
+  ghost,
   zoom = MUGSHOT_RENDER_ZOOM,
   cropTop = MUGSHOT_CROP_TOP_ROW,
   facing = 'front',
@@ -54,7 +55,7 @@ export function CharacterMugShot({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const pose = getCharacterSprites(palette, repeat, false, nameless).walk[
+    const pose = getCharacterSprites(palette, repeat, false, ghost).walk[
       facing === 'right' ? Direction.RIGHT : Direction.DOWN
     ][0];
     const full = getCachedSprite(pose, zoom);
@@ -65,7 +66,7 @@ export function CharacterMugShot({
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, side, side);
     ctx.drawImage(full, MUGSHOT_CROP_LEFT_COL * zoom, cropTop * zoom, side, side, 0, 0, side, side);
-  }, [palette, repeat, nameless, zoom, cropTop, facing, sprites]);
+  }, [palette, repeat, ghost, zoom, cropTop, facing, sprites]);
 
   return (
     <canvas

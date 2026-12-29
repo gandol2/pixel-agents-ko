@@ -1023,3 +1023,14 @@ export const MESSAGE_DIALOG_TYPE_MAX_MS = 1200;
  *  Greyed on the label: a mid grey still shows on the dark panel. */
 export const NAMELESS_MARK = '👻';
 export const NAMELESS_MARK_FILTER = 'grayscale(1) brightness(1.5)';
+
+/** The ghost character's colours (office/ghostSprites.ts). Its body is the
+ *  Area's colour, else GHOST_WHITE; the other tones are mixed from that. */
+export const GHOST_WHITE = '#eef0fa';
+export const GHOST_MIX_DARK = '#141026';
+export const GHOST_MIX_LIGHT = '#ffffff';
+export const GHOST_EYE = '#1c1830';
+export const GHOST_PAGE = '#fff6d8';
+export const GHOST_PAGE_LINE = '#8a7a58';
+/** Its glow's alpha, a two-digit hex suffix. */
+export const GHOST_GLOW_ALPHA = '70';

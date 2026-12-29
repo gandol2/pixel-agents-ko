@@ -5,7 +5,7 @@ import type { AgentActivity, AgentAppearance, TabStatus } from '../components/Ag
 import { TERMINAL_DRAWER_DEFAULT_WIDTH_PX } from '../constants.js';
 import { waitsForInput } from '../office/agentLabelView.js';
 import type { OfficeState } from '../office/engine/officeState.js';
-import { isNameless } from '../office/nameless.js';
+import { ghostOf } from '../office/nameless.js';
 import type { ToolActivity } from '../office/types.js';
 import type { TerminalConnectionStatus } from '../terminal/terminalClient.js';
 import { clampDrawerWidth } from './drawerWidth.js';
@@ -197,7 +197,7 @@ export function useTerminalDrawer({
             repeat: ch.repeat,
             worktree: ch.worktree,
             nickname: ch.nickname,
-            nameless: isNameless(ch),
+            ghost: ghostOf(ch),
           }
         : DEFAULT_APPEARANCE;
     },

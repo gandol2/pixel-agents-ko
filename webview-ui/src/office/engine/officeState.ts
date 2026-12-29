@@ -511,6 +511,15 @@ export class OfficeState {
     return tiles[idx] ?? null;
   }
 
+  /** The colour of the Area `ch` belongs to: its Directory's first mapped Area,
+   *  else the Area its seat is in; null with neither. */
+  areaColorOf(ch: Pick<Character, 'directoryName' | 'seatId'>): string | null {
+    const label =
+      (ch.directoryName ? this.areaMappings[ch.directoryName]?.[0] : undefined) ??
+      (ch.seatId ? this.seatZone(ch.seatId) : null);
+    return this.layout.areas?.find((a) => a.label === label)?.color ?? null;
+  }
+
   /**
    * Random-pick a seat from a candidate list, biased toward seats that have a
    * PC of their own (see workstations.ts). Returns null when the list is empty.

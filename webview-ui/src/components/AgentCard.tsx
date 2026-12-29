@@ -2,6 +2,7 @@ import type { AgentWorktree } from '../../../core/src/messages.js';
 import { CARD_CONTEXT_BAR_HEIGHT_PX, CARD_MUGSHOT_CROP_TOP_ROW } from '../constants.js';
 import { ContextBar } from '../office/ContextBar.js';
 import { contextLeft, useAgentContextUsed } from '../office/contextGauge.js';
+import type { Ghost } from '../office/nameless.js';
 import type { CardVariant, CloseMode } from './cardBar.js';
 import { CARD_VARIANT, CLOSE_MODE } from './cardStyles.js';
 import { CharacterMugShot } from './CharacterMugShot.js';
@@ -17,8 +18,8 @@ export interface AgentAppearance {
   worktree?: AgentWorktree;
   /** The Nickname it was launched with: in the title, after the agent's number. */
   nickname?: string;
-  /** Drawn as the nameless (office/nameless.ts). */
-  nameless?: boolean;
+  /** Drawn as this ghost (office/nameless.ts). */
+  ghost?: Ghost;
 }
 
 /** Agent activity reflected by the tab's status dot. */
@@ -69,7 +70,7 @@ export function AgentCard({
         <CharacterMugShot
           palette={appearance.palette}
           repeat={appearance.repeat}
-          nameless={appearance.nameless}
+          ghost={appearance.ghost}
           cropTop={CARD_MUGSHOT_CROP_TOP_ROW}
         />
         {/* A Worktree agent's mark, over the mug shot's top-left corner (the

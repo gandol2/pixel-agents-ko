@@ -16,8 +16,7 @@ import { SHEET_W } from '../../../core/src/characters/sheet.js';
 import { canBlink } from '../../../core/src/characters/slots.js';
 import { CAST_OFFICE_SYNC_MS } from '../constants.js';
 import { adjustSprite } from '../office/colorize.js';
-import { NAMELESS_PROFILE } from '../office/nameless.js';
-import { setCharacterTemplates, setNamelessTemplates } from '../office/sprites/spriteData.js';
+import { setCharacterTemplates } from '../office/sprites/spriteData.js';
 import type { CastState } from './cast.js';
 
 /** A composed 128x96 character sheet as the office's per-direction frame sprites. */
@@ -91,10 +90,6 @@ function sync(): void {
   const { renderer, profiles } = source.getState();
   if (!renderer || !profiles.length) return;
   const sprites = profiles.map((p) => officeSpritesOf(renderer.sheet(p)));
-  setNamelessTemplates({
-    open: officeSpritesOf(renderer.sheet(NAMELESS_PROFILE)),
-    shut: blinkSprites(renderer, NAMELESS_PROFILE, NAMELESS_PROFILE),
-  });
   // The repeats are drawn from this same cast, so they never fall out of step.
   setCharacterTemplates([...sprites, ...external], (palette, repeat, blink) => {
     const profile = profiles[palette];

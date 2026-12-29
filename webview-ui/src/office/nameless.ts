@@ -1,26 +1,17 @@
 /**
- * The nameless (유령): an agent with no Nickname, as the office shows it. Its
- * label says so (agentLabelView `noNicknameName`) and it is drawn bald, in its
- * underwear (`NAMELESS_PROFILE`). Display only: the character it was assigned is
- * untouched and returns with a Nickname. Teammates (named by their team),
- * Sub-agents and the Intro's greeter are never one.
+ * An agent with no Nickname, as the office shows it: its label says so
+ * (agentLabelView `noNicknameName`) and it is drawn as a ghost
+ * (ghostSprites.ts) in its Area's colour. Display only: the character it was
+ * assigned is untouched and returns with a Nickname. Teammates (named by their
+ * team), Sub-agents and the Intro's greeter are never one.
  */
 
-import {
-  CHARACTER_PROFILE_VERSION,
-  type CharacterProfile,
-} from '../../../core/src/characterProfiles.js';
-import { UNDERWEAR } from '../../../core/src/characters/slots.js';
 import type { Character } from './types.js';
 
-/** Built from the bundled wardrobe alone, so every machine draws it alike. */
-export const NAMELESS_PROFILE: CharacterProfile = {
-  v: CHARACTER_PROFILE_VERSION,
-  id: 'nameless',
-  body: 'flat',
-  eyeShape: 'plain',
-  under: UNDERWEAR,
-};
+/** How an agent is drawn as a ghost: its Area's colour, or none (white). */
+export interface Ghost {
+  color: string | null;
+}
 
 export function isNameless(
   ch: Pick<Character, 'nickname' | 'isSubagent' | 'leadAgentId' | 'agentName' | 'isGreeter'>,
@@ -30,12 +21,20 @@ export function isNameless(
   );
 }
 
-let namelessAgents: (agentId: number) => boolean = () => false;
+let areaColorOf: (ch: Character) => string | null = () => null;
+let ghostAgents: (agentId: number) => Ghost | undefined = () => undefined;
 
-/** Let rows that know an agent by id alone (the conversation and Worktree lists) ask. */
-export function registerNamelessAgents(lookup: (agentId: number) => boolean): void {
-  namelessAgents = lookup;
+/** The office's answers: a character's Area colour, and the ghost an agent
+ *  known by id alone is (for the conversation and Worktree lists). */
+export function registerGhosts(areaColor: typeof areaColorOf, agents: typeof ghostAgents): void {
+  areaColorOf = areaColor;
+  ghostAgents = agents;
 }
 
-export const isNamelessAgent = (agentId: number | undefined): boolean =>
-  agentId !== undefined && namelessAgents(agentId);
+/** The ghost `ch` is drawn as, or undefined when it keeps its character. */
+export function ghostOf(ch: Character): Ghost | undefined {
+  return isNameless(ch) ? { color: areaColorOf(ch) } : undefined;
+}
+
+export const ghostAgent = (agentId: number | undefined): Ghost | undefined =>
+  agentId === undefined ? undefined : ghostAgents(agentId);

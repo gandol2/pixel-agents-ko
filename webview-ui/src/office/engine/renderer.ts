@@ -26,7 +26,7 @@ import {
 } from '../../constants.js';
 import { officeSettings } from '../../settings/settingsStore.js';
 import { getColorizedFloorSprite, hasFloorSprites, WALL_COLOR } from '../floorTiles.js';
-import { isNameless } from '../nameless.js';
+import { ghostOf } from '../nameless.js';
 import { mapOffset } from '../projection.js';
 import {
   getCarpetJunctionSprite,
@@ -390,7 +390,7 @@ export function renderScene(
   for (const ch of characters) {
     if (ch.spawnHeld) continue; // not here yet: its launcher is on its way
     const blink = ch.blinkShut > 0;
-    const sprites = getCharacterSprites(ch.palette, ch.repeat, blink, isNameless(ch));
+    const sprites = getCharacterSprites(ch.palette, ch.repeat, blink, ghostOf(ch));
     const spriteData = getCharacterSprite(ch, sprites);
     const cached = getCachedSprite(spriteData, zoom);
     // Sitting offset: shift character down when seated so they visually sit in the chair

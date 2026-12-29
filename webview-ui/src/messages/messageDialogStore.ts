@@ -17,6 +17,7 @@ import {
   MESSAGE_DIALOG_LINGER_MS,
   MESSAGE_DIALOG_MAX_SHOWN,
 } from '../constants.js';
+import type { Ghost } from '../office/nameless.js';
 
 /** An agent as a dialog names it: its face (look) and its label. */
 export interface MessageSpeaker {
@@ -24,7 +25,7 @@ export interface MessageSpeaker {
   palette: number;
   repeat: number;
   name: string;
-  nameless?: boolean;
+  ghost?: Ghost;
 }
 
 export interface MessageDialog {
