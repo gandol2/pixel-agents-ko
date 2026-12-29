@@ -57,15 +57,16 @@ import { tutorialMcpInstructions } from '../tutorial/tutorialCopy.js';
 import { OFFICE_MCP_DISCLOSURE, OFFICE_MCP_HEADLINE, OFFICE_MCP_SUMMARY } from './consentCopy.js';
 import type { OfficeCapabilities, OfficeOperations } from './officeOperations.js';
 import {
+  BASIC_INSTRUCTIONS,
   type CallerAccess,
+  mayUseTool,
+  notYoursReason,
   outsideCaller,
   outsideCallerOf,
   SECRETARY_CALLER,
   SECRETARY_INSTRUCTIONS,
-  secretaryOnlyReason,
   TEAM_CALLER,
   TEAM_INSTRUCTIONS,
-  teamMayUse,
 } from './secretary.js';
 import type { OfficeTool, ToolContext } from './tool.js';
 import {
@@ -411,7 +412,7 @@ export class OfficeMcp implements AgentMcpAccess {
 
   /** Whether `caller`'s access includes the tool. */
   private mayUse(caller: number, tool: OfficeTool): boolean {
-    return this.accessOf(caller) === 'full' || teamMayUse(tool.name, caller);
+    return mayUseTool(tool.name, caller, this.accessOf(caller));
   }
 
   /** A `tools/call` of a tool this office serves that is off, or not this
@@ -428,7 +429,7 @@ export class OfficeMcp implements AgentMcpAccess {
     const tool = this.toolByName.get(name);
     if (!tool) return null;
     const id = body.id ?? null;
-    if (!this.mayUse(caller, tool)) return { id, reason: secretaryOnlyReason(tool.name) };
+    if (!this.mayUse(caller, tool)) return { id, reason: notYoursReason(tool.name, caller) };
     return toolOn(tool, settings) ? null : { id, reason: toolOffReason(tool) };
   }
 
@@ -441,7 +442,9 @@ export class OfficeMcp implements AgentMcpAccess {
       {
         instructions:
           caller === SECRETARY_CALLER
-            ? SECRETARY_INSTRUCTIONS
+            ? this.accessOf(caller) === 'full'
+              ? SECRETARY_INSTRUCTIONS
+              : BASIC_INSTRUCTIONS
             : caller === TEAM_CALLER
               ? TEAM_INSTRUCTIONS
               : tutorialMcpInstructions(this.provider.skills),

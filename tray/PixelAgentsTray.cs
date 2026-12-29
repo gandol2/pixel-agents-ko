@@ -190,10 +190,8 @@ class TrayApp : ApplicationContext
     static readonly string Root = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
     static readonly string DataDir = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".pixel-agents", "tray");
-    /// <summary>비서의 접속 키(전체 권한). 서버(server/src/mcp/secretary.ts)와 ai-biseo가 읽는다.</summary>
-    static readonly string SecretaryFile = Path.Combine(Path.GetDirectoryName(DataDir), "secretary.json");
-    /// <summary>비서가 아닌 바깥 세션(팀원)의 접속 키(제한된 권한). 비서 키와 함께 만들고 지운다.</summary>
-    static readonly string TeamFile = Path.Combine(Path.GetDirectoryName(DataDir), "team.json");
+    /// <summary>비서와 팀원의 접속 키가 있는 폴더(OfficeKeys)</summary>
+    static readonly string KeyDir = Path.GetDirectoryName(DataDir);
     static readonly string LogFile = Path.Combine(DataDir, "server.log");
     static readonly string UpdateLogFile = Path.Combine(DataDir, "update.log");
     /// <summary>빌드 중인 tray/update.mjs의 프로세스 번호</summary>
@@ -220,6 +218,7 @@ class TrayApp : ApplicationContext
     readonly ToolStripMenuItem windowItem;
     readonly ToolStripMenuItem autoStartItem;
     readonly ToolStripMenuItem secretaryItem;
+    bool askingAccess;
     readonly ToolStripMenuItem autoUpdateItem;
     readonly ToolStripMenuItem updateItem;
     readonly System.Windows.Forms.Timer updateTimer = new System.Windows.Forms.Timer();
@@ -318,10 +317,13 @@ class TrayApp : ApplicationContext
     {
         if (s != server) return;
         RefreshMenu();
-        Try(delegate { if (File.Exists(SecretaryFile)) ConnectSecretary(); }); // 포트가 바뀌었을 수 있다.
-        if (!openWhenReady) return;
-        openWhenReady = false;
-        Try(OpenOffice);
+        Try(delegate { if (OfficeKeys.Connected(KeyDir)) OfficeKeys.Refresh(KeyDir, KeyUrl()); }); // 포트가 바뀌었을 수 있다.
+        if (openWhenReady)
+        {
+            openWhenReady = false;
+            Try(OpenOffice);
+        }
+        Try(AskFullAccess);
     }
 
     void OnExited(OfficeServer s)
@@ -436,10 +438,9 @@ class TrayApp : ApplicationContext
 
     void ToggleSecretary()
     {
-        if (File.Exists(SecretaryFile))
+        if (OfficeKeys.Connected(KeyDir))
         {
-            File.Delete(SecretaryFile);
-            File.Delete(TeamFile);
+            OfficeKeys.Delete(KeyDir);
             icon.ShowBalloonTip(5000, Title, "비서 연결을 끊었습니다.", ToolTipIcon.Info);
             return;
         }
@@ -454,25 +455,38 @@ class TrayApp : ApplicationContext
             + "비서가 아닌 세션이 쓸 제한된 팀원 키(team.json)도 함께 만듭니다.\n\n"
             + "이 PC에서 내 계정으로 실행되는 프로그램은 접속 키를 읽을 수 있습니다.\n\n연결할까요?",
             Title, MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
-        ConnectSecretary();
+        OfficeKeys.Write(KeyDir, KeyUrl(), true);
         icon.ShowBalloonTip(5000, Title, "비서를 연결했습니다. Paseo의 비서 폴더에서 새 세션을 여세요.", ToolTipIcon.Info);
     }
 
-    /// <summary>지금 켜진 서버의 주소와 새 키를 비서용과 팀원용으로 따로 적는다. 쓰는 쪽은 요청할 때마다 다시 읽는다.</summary>
-    void ConnectSecretary()
+    /// <summary>
+    /// 전체 권한이 생기기 전에 연결한 비서에게 그 권한을 줄지 한 번만 묻는다. 답하기 전과 거절한
+    /// 뒤에는 이전 권한 그대로다. 나중에 바꾸려면 비서 연결을 껐다 켠다.
+    /// </summary>
+    void AskFullAccess()
     {
-        WriteKey(TeamFile);
-        WriteKey(SecretaryFile);
+        if (askingAccess || !OfficeKeys.NeedsAnswer(KeyDir)) return;
+        askingAccess = true;
+        try
+        {
+            bool full = MessageBox.Show(
+                "연결된 비서(ai-biseo)에게 사무실의 전체 권한을 줄까요?\n\n"
+                + "예: 폴더와 캐릭터 등록·수정·삭제, PC 셸 명령 실행, 에이전트의 승인 요청에 답하기까지 나 대신 할 수 있습니다.\n"
+                + "아니요: 지금까지 하던 일(에이전트 실행·지시·종료, 배치 수정)만 계속합니다.\n\n"
+                + "나중에 바꾸려면 비서 연결을 껐다 켜세요.",
+                Title, MessageBoxButtons.YesNo, MessageBoxIcon.Question,
+                MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+            // 묻는 동안 연결을 끊거나 서버가 꺼졌으면 적지 않는다. 연결이 남아 있으면 다음에 다시 묻는다.
+            if (!OfficeKeys.NeedsAnswer(KeyDir) || server == null || server.Url == null) return;
+            OfficeKeys.Write(KeyDir, KeyUrl(), full);
+        }
+        finally { askingAccess = false; }
     }
 
-    void WriteKey(string file)
+    /// <summary>지금 켜진 서버의 MCP 주소</summary>
+    string KeyUrl()
     {
-        byte[] key = new byte[32];
-        using (RandomNumberGenerator random = RandomNumberGenerator.Create()) random.GetBytes(key);
-        string token = BitConverter.ToString(key).Replace("-", "").ToLowerInvariant();
-        int port = new Uri(server.Url).Port;
-        File.WriteAllText(file,
-            "{ \"url\": \"http://127.0.0.1:" + port + "/mcp\", \"token\": \"" + token + "\" }\n");
+        return "http://127.0.0.1:" + new Uri(server.Url).Port + "/mcp";
     }
 
     // ── 업데이트: 새 커밋이 있으면 tray/update.mjs로 다시 빌드한다 ──
@@ -681,7 +695,7 @@ class TrayApp : ApplicationContext
         folderItem.ToolTipText = StartFolder();
         windowItem.Checked = IsOn("window");
         autoStartItem.Checked = IsAutoStart();
-        secretaryItem.Checked = File.Exists(SecretaryFile);
+        secretaryItem.Checked = OfficeKeys.Connected(KeyDir);
         autoUpdateItem.Checked = IsAutoUpdate();
         autoUpdateItem.Text = updateWaiting == null ? "자동 업데이트" : "자동 업데이트 (대기: " + updateWaiting + ")";
         FillShortcuts();
@@ -818,5 +832,49 @@ class TrayApp : ApplicationContext
             ui.Dispose();
         }
         base.Dispose(disposing);
+    }
+}
+
+/// <summary>
+/// 사무실 밖에서 접속하는 키: 비서의 secretary.json과 팀원의 team.json. 서버(server/src/mcp/secretary.ts)와
+/// ai-biseo가 요청할 때마다 읽는다. 비서 키에 "access": "full"이 있어야 전체 권한이고, 사용자가 그러라고
+/// 했을 때만 적는다. team.json은 그 답을 받은 뒤에 생기므로, 없으면 아직 묻지 않은 것이다.
+/// </summary>
+static class OfficeKeys
+{
+    const string Full = ", \"access\": \"full\"";
+
+    static string Secretary(string dir) { return Path.Combine(dir, "secretary.json"); }
+    static string Team(string dir) { return Path.Combine(dir, "team.json"); }
+
+    public static bool Connected(string dir) { return File.Exists(Secretary(dir)); }
+
+    public static bool NeedsAnswer(string dir) { return Connected(dir) && !File.Exists(Team(dir)); }
+
+    public static void Write(string dir, string url, bool full)
+    {
+        WriteKey(Secretary(dir), url, full ? Full : "");
+        WriteKey(Team(dir), url, "");
+    }
+
+    /// <summary>새 주소와 새 키를 적는다. 권한은 사용자가 정한 그대로 둔다.</summary>
+    public static void Refresh(string dir, string url)
+    {
+        if (NeedsAnswer(dir)) WriteKey(Secretary(dir), url, "");
+        else Write(dir, url, File.ReadAllText(Secretary(dir)).Contains(Full));
+    }
+
+    public static void Delete(string dir)
+    {
+        File.Delete(Secretary(dir));
+        File.Delete(Team(dir));
+    }
+
+    static void WriteKey(string file, string url, string access)
+    {
+        byte[] key = new byte[32];
+        using (RandomNumberGenerator random = RandomNumberGenerator.Create()) random.GetBytes(key);
+        string token = BitConverter.ToString(key).Replace("-", "").ToLowerInvariant();
+        File.WriteAllText(file, "{ \"url\": \"" + url + "\", \"token\": \"" + token + "\"" + access + " }\n");
     }
 }

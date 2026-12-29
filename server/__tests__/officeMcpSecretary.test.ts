@@ -7,7 +7,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { describe, expect, it } from 'vitest';
 
-import { TEAM_TOOLS } from '../src/mcp/secretary.js';
+import { BASIC_TOOLS, TEAM_TOOLS } from '../src/mcp/secretary.js';
 import { OFFICE_TOOLS } from '../src/mcp/tools/index.js';
 import { useStandaloneOffice, waitFor } from './helpers/officeMcpHarness.js';
 import { removeTempDir } from './helpers/removeTempDir.js';
@@ -25,8 +25,8 @@ describe('callers of the Pixel Office MCP (composed server, mock-claude in a PTY
     agentAccess: 'team',
   });
   const keyFile = (name = 'secretary') => path.join(h.home, '.pixel-agents', `${name}.json`);
-  const connect = () => {
-    fs.writeFileSync(keyFile(), JSON.stringify({ url: '', token: KEY }));
+  const connect = (access: Record<string, unknown> = { access: 'full' }) => {
+    fs.writeFileSync(keyFile(), JSON.stringify({ url: '', token: KEY, ...access }));
     fs.writeFileSync(keyFile('team'), JSON.stringify({ url: '', token: TEAM_KEY }));
   };
   const toolNames = async (client: Client) =>
@@ -52,6 +52,42 @@ describe('callers of the Pixel Office MCP (composed server, mock-claude in a PTY
     expect(await toolNames(await h.mcpClient(TEAM_KEY))).toEqual([...TEAM_TOOLS].sort());
     const { client } = await h.launchAgent();
     expect(await toolNames(client)).toEqual([...TEAM_TOOLS, 'tutorial', 'visit'].sort());
+  });
+
+  it("keeps a key the user did not give full access at what it had: today's 14 tools, no prompts", async () => {
+    const before = [
+      'close_agent',
+      'edit_layout',
+      'get_feature_guide',
+      'get_layout',
+      'launch_agent',
+      'list_agents',
+      'list_catalog',
+      'list_characters',
+      'list_directories',
+      'picture_layout',
+      'read_agent_terminal',
+      'rename_agent',
+      'send_message',
+      'undo_layout_edit',
+    ];
+    expect([...BASIC_TOOLS].sort()).toEqual(before);
+    const { id } = await h.launchAgent();
+    h.store.get(id)!.permissionSent = true;
+    for (const access of [{}, { access: 'basic' }, { access: true }]) {
+      connect(access);
+      const client = await h.mcpClient(KEY);
+      expect(await toolNames(client)).toEqual(before);
+      expect(client.getInstructions()).toMatch(/cannot answer prompts/);
+      expect((await h.callJson(client, 'edit_characters', {})).error).toMatch(/needs full access/);
+      const [keys] = await h.sendMessage(client, { to: [id], keys: ['enter'] });
+      expect(keys).toMatchObject({ delivered: false });
+    }
+    // Given it, the same key has it on its next request.
+    connect();
+    const client = await h.mcpClient(KEY);
+    expect(await toolNames(client)).toContain('edit_directories');
+    expect(client.getInstructions()).toMatch(/only when the user has said what to answer/);
   });
 
   it('takes a key that is in both files for the team one', async () => {

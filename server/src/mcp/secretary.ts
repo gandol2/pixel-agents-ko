@@ -4,7 +4,10 @@
  *
  * - The **secretary**: the user's own assistant, running elsewhere (Paseo). It
  *   manages the office in the user's place, so it has every tool, in every
- *   Directory, and may answer agents' prompts.
+ *   Directory, and may answer agents' prompts — once the user said so to the
+ *   tray program, which records it in the key file (`"access": "full"`). A key
+ *   without it (made before there was a choice, or the user said no) has basic
+ *   access: BASIC_TOOLS, and no prompt answered.
  * - A **team member**: any other session outside the office that works for the
  *   user (the one arranging the layout, say). Team access only: TEAM_TOOLS, and
  *   it answers no prompt (messaging.ts): no keys, and no text while an agent
@@ -14,8 +17,8 @@
  * by its own token (composeOfficeMcp.ts `accessOf`).
  *
  * The two outside keys are ~/.pixel-agents/secretary.json and team.json, each
- * `{ url, token }`, written by the tray program's 비서 연결 and deleted to
- * disconnect. Read on every request, so both take effect at once. They keep
+ * `{ url, token }` (the secretary's also `access`), written by the tray program's
+ * 비서 연결 and deleted to disconnect. Read on every request, so both take effect at once. They keep
  * well-behaved sessions apart, not hostile ones: whatever runs as the user can
  * read either file.
  */
@@ -44,11 +47,13 @@ export function outsideCaller(id: number): { name: string; role: string } | null
   return null;
 }
 
-/** full = every tool, and prompts may be answered; team = what teamMayUse says, and none. */
-export type CallerAccess = 'full' | 'team';
+/** full = every tool, and prompts may be answered; the others answer none:
+ *  team = TEAM_TOOLS (and an office agent's own), basic = BASIC_TOOLS. */
+export type CallerAccess = 'full' | 'team' | 'basic';
 
-/** An explicit list: a tool a later release adds is the secretary's alone until it is named here. */
-export const TEAM_TOOLS: ReadonlySet<string> = new Set([
+/** What the secretary's key opened before there was full access. Never add to
+ *  it: whoever has it was not asked. */
+export const BASIC_TOOLS: ReadonlySet<string> = new Set([
   'list_agents',
   'read_agent_terminal',
   'launch_agent',
@@ -57,9 +62,6 @@ export const TEAM_TOOLS: ReadonlySet<string> = new Set([
   'rename_agent',
   'list_directories',
   'list_characters',
-  'list_wardrobe',
-  'edit_characters',
-  'undo_character_edit',
   'get_layout',
   'list_catalog',
   'picture_layout',
@@ -68,18 +70,34 @@ export const TEAM_TOOLS: ReadonlySet<string> = new Set([
   'get_feature_guide',
 ]);
 
+/** An explicit list: a tool a later release adds is full access's alone until it is named here. */
+export const TEAM_TOOLS: ReadonlySet<string> = new Set([
+  ...BASIC_TOOLS,
+  'list_wardrobe',
+  'edit_characters',
+  'undo_character_edit',
+]);
+
 /** What the office's own agents have besides: walking a character over, and reading the tutorial. */
 export const OFFICE_AGENT_TOOLS: ReadonlySet<string> = new Set(['visit', 'tutorial']);
 
-/** Whether `caller`, with team access, may use the tool. */
-export function teamMayUse(toolName: string, caller: number): boolean {
+/** Whether `caller`, with `access`, may use the tool. */
+export function mayUseTool(toolName: string, caller: number, access: CallerAccess): boolean {
+  if (access === 'full') return true;
+  if (access === 'basic') return BASIC_TOOLS.has(toolName);
   return (
     TEAM_TOOLS.has(toolName) || (outsideCaller(caller) === null && OFFICE_AGENT_TOOLS.has(toolName))
   );
 }
 
-/** What a call to a tool that is the secretary's alone answers. */
-export function secretaryOnlyReason(toolName: string): string {
+/** What a call to a tool that is not `caller`'s to use answers. */
+export function notYoursReason(toolName: string, caller: number): string {
+  if (caller === SECRETARY_CALLER) {
+    return (
+      `${toolName} needs full access, which the user has not given their assistant. They can: turn ` +
+      '비서 연결 off and on again in the tray menu. Otherwise ask them to do this in the office.'
+    );
+  }
   return `${toolName} is only for the user and their assistant (비서). Ask one of them to do this.`;
 }
 
@@ -94,21 +112,41 @@ export const SECRETARY_INSTRUCTIONS =
   'read its terminal first, and do it only when the user has said what to answer. Deleting, discarding ' +
   "a Worktree's files and typing in a PC shell are likewise the user's call.";
 
+const NO_PROMPTS =
+  'You cannot answer prompts for the user: leave permission requests and questions to them, in the ' +
+  'office. ';
+
+/** The secretary's without full access. */
+export const BASIC_INSTRUCTIONS =
+  OUTSIDE_INSTRUCTIONS +
+  "You are the user's assistant. " +
+  NO_PROMPTS +
+  'Directories, Characters and PC shells are theirs too.';
+
 export const TEAM_INSTRUCTIONS =
   OUTSIDE_INSTRUCTIONS +
-  'You cannot answer prompts for the user: leave permission requests and questions to them, in the ' +
-  'office. Registering or changing Directories and using PC shells are for the user and their ' +
+  NO_PROMPTS +
+  'Registering or changing Directories and using PC shells are for the user and their ' +
   'assistant (비서).';
 
-function tokenIs(token: string, fileName: string): boolean {
-  let stored: unknown;
+function readKeyFile(fileName: string): Record<string, unknown> | null {
   try {
     const file = path.join(os.homedir(), PIXEL_AGENTS_DIR, fileName);
-    stored = JSON.parse(fs.readFileSync(file, 'utf-8'));
+    const stored: unknown = JSON.parse(fs.readFileSync(file, 'utf-8'));
+    return isRecord(stored) ? stored : null;
   } catch {
-    return false; // Not connected, or being written.
+    return null; // Not connected, or being written.
   }
-  if (!isRecord(stored) || typeof stored.token !== 'string') return false;
+}
+
+/** The secretary's access, as the user chose it: full only where the key file says so. */
+export function secretaryAccess(): 'full' | 'basic' {
+  return readKeyFile(SECRETARY_FILE_NAME)?.access === 'full' ? 'full' : 'basic';
+}
+
+function tokenIs(token: string, fileName: string): boolean {
+  const stored = readKeyFile(fileName);
+  if (!stored || typeof stored.token !== 'string') return false;
   const digest = (value: string) => crypto.createHash('sha256').update(value).digest();
   return crypto.timingSafeEqual(digest(token), digest(stored.token));
 }

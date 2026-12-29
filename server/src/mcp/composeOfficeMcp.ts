@@ -44,7 +44,13 @@ import { type AgentMcpAccess, OfficeMcp } from './officeMcp.js';
 import { handleOfficeMcpMessage } from './officeMcpMessages.js';
 import type { AgentLaunch, AgentLaunchOutcome, OfficeOperations } from './officeOperations.js';
 import { createPcShellOps, type McpPcShells } from './pcShellOps.js';
-import { type CallerAccess, outsideCaller, SECRETARY_CALLER, TEAM_CALLER } from './secretary.js';
+import {
+  type CallerAccess,
+  outsideCaller,
+  SECRETARY_CALLER,
+  secretaryAccess,
+  TEAM_CALLER,
+} from './secretary.js';
 import type { OfficeTool } from './tool.js';
 import { createVisitOps } from './visitsOps.js';
 
@@ -138,7 +144,7 @@ export function composeOfficeMcp(surface: OfficeMcpSurface): OfficeMcpFeature {
   /** What a caller may do (secretary.ts): everything is the secretary's alone,
    *  unless the user's config gives the office's agents full access too. */
   const accessOf = (caller: number): CallerAccess => {
-    if (caller === SECRETARY_CALLER) return 'full';
+    if (caller === SECRETARY_CALLER) return secretaryAccess();
     if (caller === TEAM_CALLER) return 'team';
     return guides.has(caller) ? 'full' : getOfficeMcpAgentAccess();
   };
