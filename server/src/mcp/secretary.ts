@@ -57,6 +57,9 @@ export const TEAM_TOOLS: ReadonlySet<string> = new Set([
   'rename_agent',
   'list_directories',
   'list_characters',
+  'list_wardrobe',
+  'edit_characters',
+  'undo_character_edit',
   'get_layout',
   'list_catalog',
   'picture_layout',
@@ -94,7 +97,8 @@ export const SECRETARY_INSTRUCTIONS =
 export const TEAM_INSTRUCTIONS =
   OUTSIDE_INSTRUCTIONS +
   'You cannot answer prompts for the user: leave permission requests and questions to them, in the ' +
-  'office. Directories, Characters and PC shells are for the user and their assistant (비서).';
+  'office. Registering or changing Directories and using PC shells are for the user and their ' +
+  'assistant (비서).';
 
 function tokenIs(token: string, fileName: string): boolean {
   let stored: unknown;

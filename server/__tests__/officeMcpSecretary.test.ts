@@ -64,7 +64,7 @@ describe('callers of the Pixel Office MCP (composed server, mock-claude in a PTY
     connect();
     const { client: agent } = await h.launchAgent();
     for (const client of [await h.mcpClient(TEAM_KEY), agent]) {
-      for (const name of ['edit_directories', 'edit_characters', 'type_in_pc_shell']) {
+      for (const name of ['edit_directories', 'open_pc_shell', 'type_in_pc_shell']) {
         const refused = await h.callJson(client, name, {});
         expect(refused.error).toMatch(
           new RegExp(`${name} is only for the user and their assistant`),
@@ -105,6 +105,33 @@ describe('callers of the Pixel Office MCP (composed server, mock-claude in a PTY
     expect(await h.callJson(client, 'undo_character_edit')).toMatchObject({
       undone: true,
       agent_name: '비서',
+    });
+  });
+
+  it('lets a team member make a Character and give it to a registered Directory, not register one', async () => {
+    connect();
+    const folder = path.join(h.home, 'tori');
+    fs.mkdirSync(folder);
+    const add = { ops: [{ op: 'add', path: folder, name: 'Tori' }] };
+    const team = await h.mcpClient(TEAM_KEY);
+    expect((await h.callJson(team, 'edit_directories', add)).error).toMatch(/only for the user/);
+    await h.callJson(await h.mcpClient(KEY), 'edit_directories', add);
+
+    expect((await h.callTool(team, 'list_wardrobe')).isError).toBe(false);
+    expect(
+      await h.callJson(team, 'edit_characters', {
+        ops: [
+          { op: 'create_character', name: 'Bom', ref: 'bom' },
+          { op: 'add_to_directory', character: 'bom', directory: 'Tori' },
+        ],
+      }),
+    ).toMatchObject({
+      created: [{ name: 'Bom' }],
+      directories: [{ directory: 'Tori', characters: [{ name: 'Bom' }] }],
+    });
+    expect(await h.callJson(team, 'undo_character_edit')).toMatchObject({
+      undone: true,
+      agent_name: '팀원',
     });
   });
 

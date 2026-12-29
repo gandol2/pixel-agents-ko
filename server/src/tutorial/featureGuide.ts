@@ -202,7 +202,7 @@ export const FEATURE_GUIDE: readonly FeatureGuideTopic[] = [
       'off, read-only (its reading tools alone) or full — or switches single tools on or off inside a group (say, ' +
       'launch_agent on but close_agent off) — at once for running agents: an agent is offered only the ' +
       'tools that are on, and one that calls a tool that is off is told it is off in Settings. The tutorial tool is ' +
-      'not a setting. Making or changing characters and Directories, the PC shell tools, and pressing keys or typing ' +
+      'not a setting. Changing Directories, the PC shell tools, and pressing keys or typing ' +
       "while an agent waits for its user are only for the user and their connected assistant (and the tutorial's " +
       'Guide): another agent is not offered them and is told so. Claude Code still asks permission for each tool.',
   },

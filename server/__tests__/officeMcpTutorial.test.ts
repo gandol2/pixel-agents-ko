@@ -93,10 +93,10 @@ describe('the tutorial (composed server, the Guide in a PTY)', () => {
     const { client } = await startGuide();
     const names = async (c: typeof client) => (await c.listTools()).tools.map((t) => t.name);
     expect(await names(client)).toEqual(
-      expect.arrayContaining(['edit_characters', 'edit_directories', 'type_in_pc_shell']),
+      expect.arrayContaining(['edit_directories', 'type_in_pc_shell']),
     );
     const { client: other } = await h.launchAgent();
-    expect(await names(other)).not.toContain('edit_characters');
+    expect(await names(other)).not.toContain('edit_directories');
   });
 
   it('is offered only once the Pixel Office MCP is granted, with a disclosure naming the session and its Directory', async () => {
