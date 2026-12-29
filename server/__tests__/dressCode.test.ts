@@ -61,6 +61,20 @@ describe('the character a Nickname names', () => {
     expect(characterForNickname(CAST, nickname)).toBe(at(id));
   });
 
+  it('a surname keeps the character: 김비서 wears 비서, and is a lead', () => {
+    for (const nickname of ['김비서', '(김비서) 팀장 · 접수·전달·보고']) {
+      expect(characterForNickname(CAST, nickname)).toBe(characterForNickname(CAST, '비서'));
+      expect(rankOf(nickname)).toBe('lead');
+    }
+    const noSecretary = CAST.filter((p) => p.name !== '비서');
+    expect(characterForNickname(noSecretary, '김비서')).toBe(
+      characterForNickname(noSecretary, '인사팀장'),
+    );
+    // One named so exactly comes first.
+    const both = [...CAST, { ...CAST[0], id: 'kim', name: '김비서' }];
+    expect(characterForNickname(both, '김비서')).toBe(CAST.length);
+  });
+
   it('names none without a rank sample in the cast', () => {
     expect(characterForNickname(DEFAULT_CHARACTER_PROFILES, 'Nova')).toBeUndefined();
     expect(rankOf('코디')).toBe('member');

@@ -3,7 +3,7 @@
  * colours it is drawn in, so its look says who it is.
  *
  * - The **character** comes from the Nickname alone, so the same Nickname is
- *   the same character every time: one named like it (비서, 경비), else its
+ *   the same character every time: one named like it (비서, 경비; 김비서 is 비서), else its
  *   rank's sample (팀장, 알바, everyone else 팀원). The server picks it
  *   (server/src/paletteAssigner.ts).
  * - The **colours** are drawn over it, never saved: the body in its Area's
@@ -26,6 +26,10 @@ import { colorArt, type RenderProfile } from './slots.js';
 export const RANKS = { lead: '팀장', member: '팀원', temp: '알바' } as const;
 export type Rank = keyof typeof RANKS;
 
+/** A role that is a lead without saying 팀장: the 비서, whatever its surname
+ *  ('김비서'). */
+const LEAD_ROLE = '비서';
+
 /** What a character is drawn in; null leaves the character's own. */
 export interface Dress {
   skin: string | null;
@@ -45,7 +49,7 @@ function roleOf(nickname: string): string {
 /** The rank a Nickname names; 팀원 when it names none. */
 export function rankOf(nickname: string): Rank {
   const role = roleOf(nickname);
-  if (role.includes(RANKS.lead)) return 'lead';
+  if (role.includes(RANKS.lead) || role.endsWith(LEAD_ROLE)) return 'lead';
   return role.startsWith(RANKS.temp) || role.endsWith(RANKS.temp) ? 'temp' : 'member';
 }
 
@@ -58,6 +62,18 @@ export const isRankSample = (profile: Named): boolean =>
 /** Whether the dress code is on for this cast. */
 export const hasDressCode = (profiles: readonly Named[]): boolean => profiles.some(isRankSample);
 
+/** The character a role ends with the name of, the longest such name: '김비서'
+ *  is 비서. A rank's sample is no one's own, and one letter says too little. */
+function surnamed(profiles: readonly Named[], role: string): number | undefined {
+  let best: { index: number; length: number } | undefined;
+  profiles.forEach((profile, index) => {
+    const { length } = bareName(profile.name);
+    if (length < 2 || length <= (best?.length ?? 0) || isRankSample(profile)) return;
+    if (role.endsWith(bareName(profile.name))) best = { index, length };
+  });
+  return best?.index;
+}
+
 /** The character (its index) an agent with this Nickname wears, or undefined
  *  when the dress code is off or its rank has no sample. */
 export function characterForNickname(
@@ -68,7 +84,7 @@ export function characterForNickname(
   const role = roleOf(nickname);
   const named = (name: string) => profiles.findIndex((p) => bareName(p.name) === name);
   const own = role ? named(role) : -1;
-  const index = own >= 0 ? own : named(RANKS[rankOf(nickname)]);
+  const index = own >= 0 ? own : (surnamed(profiles, role) ?? named(RANKS[rankOf(nickname)]));
   return index >= 0 ? index : undefined;
 }
 
