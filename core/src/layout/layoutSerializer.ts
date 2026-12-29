@@ -7,6 +7,8 @@
 import type { FurnitureCatalog } from './catalog.js';
 import { catalogEntry } from './catalog.js';
 import { DEFAULT_COLS, DEFAULT_ROWS } from './constants.js';
+import { DESK_SEAT_UID_PREFIX, isWorkDesk } from './deskEquipment.js';
+import { isWalkable } from './tileMap.js';
 import type {
   ColorValue,
   OfficeLayout,
@@ -117,6 +119,8 @@ function orientationToFacing(orientation: string): Direction {
 export function layoutToSeats(
   catalog: FurnitureCatalog,
   furniture: PlacedFurniture[],
+  /** The layout's grid: with it, a work desk no chair faces gets a seat too. */
+  grid?: Pick<OfficeLayout, 'cols' | 'rows' | 'tiles'>,
 ): Map<string, Seat> {
   const seats = new Map<string, Seat>();
 
@@ -182,8 +186,67 @@ export function layoutToSeats(
     }
   }
 
+  if (grid) addDeskSeats(catalog, furniture, grid, seats);
+
   return seats;
 }
+
+/** A seat at every work desk no seat faces: below it (side desks: beside it). */
+function addDeskSeats(
+  catalog: FurnitureCatalog,
+  furniture: PlacedFurniture[],
+  grid: Pick<OfficeLayout, 'cols' | 'rows' | 'tiles'>,
+  seats: Map<string, Seat>,
+): void {
+  const tileMap = layoutToTileMap(grid as OfficeLayout);
+  const blocked = getBlockedTiles(catalog, furniture);
+  const held = new Set([...seats.values()].map((s) => `${s.seatCol},${s.seatRow}`));
+  const faced = new Set(
+    [...seats.values()].map((s) => {
+      const d = FACING_STEP[s.facingDir];
+      return `${s.seatCol + d.dc},${s.seatRow + d.dr}`;
+    }),
+  );
+  for (const item of furniture) {
+    const entry = catalogEntry(catalog, item.type);
+    if (!entry || !isWorkDesk(entry)) continue;
+    const { footprintW: w, footprintH: h } = entry;
+    const own = Array.from({ length: w * h }, (_, i) => ({
+      col: item.col + (i % w),
+      row: item.row + Math.floor(i / w),
+    }));
+    if (own.some((t) => faced.has(`${t.col},${t.row}`))) continue;
+    const midCol = item.col + Math.floor((w - 1) / 2);
+    const midRow = item.row + Math.floor((h - 1) / 2);
+    const spots =
+      h > w
+        ? [
+            { col: item.col - 1, row: midRow, facingDir: Direction.RIGHT },
+            { col: item.col + w, row: midRow, facingDir: Direction.LEFT },
+          ]
+        : [{ col: midCol, row: item.row + h, facingDir: Direction.UP }];
+    const spot = spots.find(
+      (s) => !held.has(`${s.col},${s.row}`) && isWalkable(s.col, s.row, tileMap, blocked),
+    );
+    if (!spot) continue;
+    const uid = `${DESK_SEAT_UID_PREFIX}${item.uid}`;
+    held.add(`${spot.col},${spot.row}`);
+    seats.set(uid, {
+      uid,
+      seatCol: spot.col,
+      seatRow: spot.row,
+      facingDir: spot.facingDir,
+      assigned: false,
+    });
+  }
+}
+
+const FACING_STEP: Record<Direction, { dc: number; dr: number }> = {
+  [Direction.UP]: { dc: 0, dr: -1 },
+  [Direction.DOWN]: { dc: 0, dr: 1 },
+  [Direction.LEFT]: { dc: -1, dr: 0 },
+  [Direction.RIGHT]: { dc: 1, dr: 0 },
+};
 
 /** Get the set of tiles occupied by seats (so they can be excluded from blocked tiles)
  * @internal */

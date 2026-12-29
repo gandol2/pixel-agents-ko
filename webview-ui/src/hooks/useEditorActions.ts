@@ -291,6 +291,7 @@ export function useEditorActions(
     setIsEditMode((prev) => {
       const next = !prev;
       editorState.isEditMode = next;
+      getOfficeState().layoutEditorOpen = next;
       if (next) {
         // Initialize the wall brush from an existing wall so new walls match
         const look = firstWallLook(getOfficeState().getLayout());

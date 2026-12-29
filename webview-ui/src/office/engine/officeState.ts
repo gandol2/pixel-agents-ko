@@ -1,3 +1,4 @@
+import { planDeskEquipment } from '../../../../core/src/layout/deskEquipment.js';
 import { findPath, getWalkableTiles, isWalkable } from '../../../../core/src/layout/tileMap.js';
 import { spotBeside } from '../../../../core/src/layout/visitSpot.js';
 import { pairWorkstations } from '../../../../core/src/layout/workstations.js';
@@ -89,6 +90,17 @@ export class OfficeState {
   seats: Map<string, Seat>;
   /** Seat uid → the uid of the workstation that seat works at (workstations.ts). */
   seatWorkstations: Map<string, string> = new Map();
+  /** The desk equipment on show (deskEquipment.ts): chairs and workstations issued
+   *  to seated agents, drawn beside the layout's furniture and never part of it,
+   *  and the placed ones nobody uses, not drawn. */
+  private issuedEquipment: PlacedFurniture[] = [];
+  private hiddenEquipment: ReadonlySet<string> = new Set();
+  /** The seats facing a work desk: preferred as those with a workstation are. */
+  private deskSeats: ReadonlySet<string> = new Set();
+  /** The layout editor is open: it shows the layout as it is. */
+  layoutEditorOpen = false;
+  /** What the current desk plan was made for (syncDeskEquipment). */
+  private deskPlanKey: string | null = null;
   /** Piece uid → the declared state it shows in the current furniture instances
    *  (its state rules under pieceFacts); pieces showing their usual sprite are absent. */
   private shownStates: ReadonlyMap<string, string> = new Map();
@@ -185,7 +197,7 @@ export class OfficeState {
    *  piece under a pointer (piecesController.ts). */
   readonly pieces = new PiecesController({
     layout: () => this.layout,
-    shownLayout: () => this.shownLayout(),
+    shownFurniture: () => this.shownFurniture(),
     furniture: () => this.furniture,
     characters: this.characters,
     seats: () => this.seats,
@@ -244,7 +256,7 @@ export class OfficeState {
   constructor(layout?: OfficeLayout) {
     this.layout = layout || createDefaultLayout();
     this.tileMap = layoutToTileMap(this.layout);
-    this.seats = layoutToSeats(this.layout.furniture);
+    this.seats = layoutToSeats(this.layout.furniture, this.layout);
     this.seatWorkstations = pairWorkstations(activeCatalog(), this.seats, this.layout.furniture);
     this.blockedTiles = getBlockedTiles(this.layout.furniture);
     this.furniture = layoutToFurnitureInstances(this.layout.furniture);
@@ -260,8 +272,8 @@ export class OfficeState {
     this.buildout.stop();
     this.layout = layout;
     this.tileMap = layoutToTileMap(layout);
-    this.seats = layoutToSeats(layout.furniture);
-    this.seatWorkstations = pairWorkstations(activeCatalog(), this.seats, layout.furniture);
+    this.seats = layoutToSeats(layout.furniture, layout);
+    this.deskPlanKey = null;
     this.blockedTiles = getBlockedTiles(layout.furniture);
     this.rebuildFurnitureInstances();
     this.walkableTiles = getWalkableTiles(this.tileMap, this.blockedTiles);
@@ -342,6 +354,8 @@ export class OfficeState {
         ch.dir = seat.facingDir;
       }
     }
+
+    this.rebuildFurnitureInstances();
 
     // Relocate any characters that ended up outside bounds or on non-walkable tiles
     for (const ch of this.characters.values()) {
@@ -455,9 +469,10 @@ export class OfficeState {
   /** Temporarily unblock a character's own seat, run fn, then re-block */
   private withOwnSeatUnblocked<T>(ch: Character, fn: () => T): T {
     const key = this.ownSeatKey(ch);
-    if (key) this.blockedTiles.delete(key);
+    // A chairless desk's seat is not blocked to begin with, and stays so.
+    const wasBlocked = key !== null && this.blockedTiles.delete(key);
     const result = fn();
-    if (key) this.blockedTiles.add(key);
+    if (wasBlocked) this.blockedTiles.add(key!);
     return result;
   }
 
@@ -507,7 +522,7 @@ export class OfficeState {
     for (const uid of seatUids) {
       const seat = this.seats.get(uid);
       if (!seat) continue;
-      if (this.seatWorkstations.has(uid)) {
+      if (this.seatWorkstations.has(uid) || this.deskSeats.has(uid)) {
         pcSeats.push(uid);
       } else {
         otherSeats.push(uid);
@@ -686,6 +701,7 @@ export class OfficeState {
       startMatrixEffect(ch, 'spawn');
     }
     this.characters.set(id, ch);
+    this.rebuildFurnitureInstances();
   }
 
   // ── Greeter ───────────────────────────────────────────────────
@@ -890,6 +906,7 @@ export class OfficeState {
       const seat = this.seats.get(ch.seatId);
       if (seat) seat.assigned = false;
       ch.seatId = null;
+      this.rebuildFurnitureInstances();
     }
     this.forgetSelection(id);
     // Never shown (its launcher was still on its way): it just goes.
@@ -978,6 +995,7 @@ export class OfficeState {
     if (!seat || seat.assigned) return;
     seat.assigned = true;
     ch.seatId = seatId;
+    this.rebuildFurnitureInstances();
     // Pathfind to new seat (unblock own seat tile for this query)
     const path = this.withOwnSeatUnblocked(ch, () =>
       findPath(ch.tileCol, ch.tileRow, seat.seatCol, seat.seatRow, this.tileMap, this.blockedTiles),
@@ -1287,9 +1305,11 @@ export class OfficeState {
   /** Rebuild furniture instances, each piece in the state its rules say (a piece
    *  with no art for that state keeps its usual sprite), animated states on the
    *  current frame. */
-  private rebuildFurnitureInstances(shown = this.pieces.showingStates()): void {
+  private rebuildFurnitureInstances(states?: Map<string, string>): void {
+    this.syncDeskEquipment();
+    const shown = states ?? this.pieces.showingStates();
     this.shownStates = shown;
-    const placed = this.shownLayout().furniture;
+    const placed = this.shownFurniture();
     if (shown.size === 0) {
       this.furniture = layoutToFurnitureInstances(placed);
       return;
@@ -1307,6 +1327,45 @@ export class OfficeState {
     });
 
     this.furniture = layoutToFurnitureInstances(modifiedFurniture);
+  }
+
+  /** The furniture as drawn now: the shown layout's, less the desk equipment
+   *  nobody uses, plus the issued one. */
+  private shownFurniture(): PlacedFurniture[] {
+    const placed = this.shownLayout().furniture;
+    if (this.issuedEquipment.length === 0 && this.hiddenEquipment.size === 0) return placed;
+    return [...placed.filter((f) => !this.hiddenEquipment.has(f.uid)), ...this.issuedEquipment];
+  }
+
+  /**
+   * Issue and take back desk equipment as seats are taken and given up. The layout
+   * shows as it is while the editor is open or a Buildout plays. True when the
+   * plan changed.
+   */
+  private syncDeskEquipment(): boolean {
+    const occupied = new Set<string>();
+    for (const ch of this.characters.values()) {
+      if (ch.seatId && !ch.spawnHeld) occupied.add(ch.seatId);
+    }
+    const inUse = this.pieces.inUseUids();
+    const applying = !this.layoutEditorOpen && this.buildout.layout() === null;
+    const planKey = [applying, [...occupied].sort(), [...inUse].sort()].join('|');
+    if (planKey === this.deskPlanKey) return false;
+    this.deskPlanKey = planKey;
+    const plan = planDeskEquipment(
+      activeCatalog(),
+      this.seats,
+      this.layout.furniture,
+      occupied,
+      inUse,
+    );
+    this.issuedEquipment = applying ? plan.issued : [];
+    this.hiddenEquipment = applying ? plan.hidden : new Set();
+    this.deskSeats = plan.deskSeats;
+    this.seatWorkstations = applying
+      ? plan.pairs
+      : pairWorkstations(activeCatalog(), this.seats, this.layout.furniture);
+    return true;
   }
 
   setAgentTool(id: number, tool: string | null): void {
@@ -1596,8 +1655,11 @@ export class OfficeState {
 
     // A piece's state follows its facts as they change: a PC turns on when its agent
     // sits down to work, not when the turn starts.
+    const replanned = this.syncDeskEquipment();
     const shown = this.pieces.showingStates();
-    if (!sameMap(shown, this.shownStates)) this.rebuildFurnitureInstances(shown);
+    if (replanned || !sameMap(shown, this.shownStates)) {
+      this.rebuildFurnitureInstances(shown);
+    }
 
     // ── Pet FSM ────────────────────────────────────────────────
     for (const pet of this.pets) {

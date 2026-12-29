@@ -23,7 +23,7 @@ export function seatsOf(
 ): Map<string, SeatPlace> {
   const places = new Map<string, SeatPlace>();
   if (!layout || !catalog) return places;
-  for (const [id, seat] of layoutToSeats(catalog, layout.furniture)) {
+  for (const [id, seat] of layoutToSeats(catalog, layout.furniture, layout)) {
     const tile = { col: seat.seatCol, row: seat.seatRow };
     places.set(id, { tile, area: areaAt(layout, tile) });
   }

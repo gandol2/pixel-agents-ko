@@ -46,8 +46,9 @@ export interface PieceContext {
 export interface PiecesDeps {
   /** The office's layout (where a piece stands, its Area). */
   layout(): OfficeLayout;
-  /** The layout as drawn now (during a Buildout, as built so far). */
-  shownLayout(): OfficeLayout;
+  /** The furniture placed as drawn now: the shown layout's (during a Buildout, as
+   *  built so far) and the issued workstations. */
+  shownFurniture(): readonly PlacedFurniture[];
   /** The furniture as drawn now (where a piece's overlays hang). */
   furniture(): readonly FurnitureInstance[];
   characters: ReadonlyMap<number, Character>;
@@ -140,6 +141,11 @@ export class PiecesController {
   setPanelsInUse(uids: readonly string[]): void {
     this.busyPieces = new Set(uids);
     this.deps.shellsChanged();
+  }
+
+  /** The pieces whose panel is in use, by either account. */
+  inUseUids(): Set<string> {
+    return new Set([...this.shellsByPiece.keys(), ...this.busyPieces]);
   }
 
   /** The live PC shell of a piece, or null. */
@@ -274,8 +280,7 @@ export class PiecesController {
    * whose piece left the layout has no label.
    */
   inUse(ctx: PieceContext): ShownPiece[] {
-    const uids = new Set([...this.shellsByPiece.keys(), ...this.busyPieces]);
-    return [...uids].flatMap((uid) => {
+    return [...this.inUseUids()].flatMap((uid) => {
       const piece = this.shown(uid, ctx);
       return piece?.view.label ? [piece] : [];
     });
@@ -316,9 +321,19 @@ export class PiecesController {
    *  no longer drawn. */
   private drawn(uid: string): { x: number; y: number; w: number; h: number } | null {
     const instance = this.deps.furniture().find((f) => f.uid === uid);
-    if (!instance) return null;
+    // A workstation not on show at an empty desk is still there to click.
+    if (!instance) return this.placedBox(uid);
     const w = instance.sprite[0]?.length ?? TILE_SIZE;
     return { x: instance.x, y: instance.y, w, h: instance.sprite.length };
+  }
+
+  private placedBox(uid: string): { x: number; y: number; w: number; h: number } | null {
+    const item = this.deps.layout().furniture.find((f) => f.uid === uid);
+    const sprite = item && getCatalogEntry(item.type)?.sprite;
+    if (!item || !sprite) return null;
+    const x = item.col * TILE_SIZE;
+    const y = item.row * TILE_SIZE;
+    return { x, y, w: sprite[0]?.length ?? TILE_SIZE, h: sprite.length };
   }
 
   /** Each piece whose state rules hold a declared state now: piece uid → that state.
@@ -326,7 +341,7 @@ export class PiecesController {
   showingStates(): Map<string, string> {
     const shown = new Map<string, string>();
     const usageOf = this.usesNow();
-    for (const item of this.deps.shownLayout().furniture) {
+    for (const item of this.deps.shownFurniture()) {
       const interactive = getCatalogEntry(item.type)?.interactive;
       if (!interactive?.states) continue;
       const state = pieceState(interactive, usageOf(item.uid));
