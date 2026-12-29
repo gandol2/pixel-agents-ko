@@ -32,6 +32,8 @@ export interface PendingAgent {
   worktree?: AgentWorktree;
   /** The Nickname it was launched with. */
   nickname?: string;
+  /** The model it runs on. */
+  model?: string;
 }
 
 /** Minimal structural view of OfficeState this reconciler needs. */
@@ -54,6 +56,8 @@ export interface ExistingAgentsOffice {
   setAgentWorktree?: (id: number, worktree: AgentWorktree | undefined) => void;
   /** Give an agent its Nickname, or none. */
   setAgentNickname?: (id: number, nickname: string | undefined) => void;
+  /** Give an agent the model it runs on, or none known. */
+  setAgentModel?: (id: number, model: string | undefined) => void;
 }
 
 /**
@@ -66,6 +70,7 @@ export function restoreAgent(os: ExistingAgentsOffice, p: PendingAgent): void {
   if (p.isHeadless) os.setHeadless(p.id, true);
   if (p.worktree) os.setAgentWorktree?.(p.id, p.worktree);
   if (p.nickname) os.setAgentNickname?.(p.id, p.nickname);
+  if (p.model) os.setAgentModel?.(p.id, p.model);
   os.restAgent(p.id);
 }
 
@@ -75,6 +80,7 @@ export interface ExistingAgentFacts {
   headless?: Record<number, boolean>;
   worktrees?: Record<number, AgentWorktree>;
   nicknames?: Record<number, string>;
+  models?: Record<number, string>;
 }
 
 /**
@@ -93,7 +99,7 @@ export function reconcileExistingAgents(
   layoutReady: boolean,
   pending: PendingAgent[],
 ): boolean {
-  const { directoryNames = {}, headless = {}, worktrees = {}, nicknames = {} } = byId;
+  const { directoryNames = {}, headless = {}, worktrees = {}, nicknames = {}, models = {} } = byId;
   let addedDirectly = false;
   for (const id of incoming) {
     const m = meta[id];
@@ -106,6 +112,7 @@ export function reconcileExistingAgents(
       isHeadless: headless[id] === true,
       ...(worktrees[id] ? { worktree: worktrees[id] } : {}),
       ...(nicknames[id] ? { nickname: nicknames[id] } : {}),
+      ...(models[id] ? { model: models[id] } : {}),
     };
     if (layoutReady) {
       if (!os.characters.has(p.id)) {
@@ -118,6 +125,7 @@ export function reconcileExistingAgents(
         os.syncAgent(p.id, p.palette, p.repeat, p.seatId);
         os.setAgentWorktree?.(p.id, p.worktree);
         os.setAgentNickname?.(p.id, p.nickname);
+        os.setAgentModel?.(p.id, p.model);
       }
     } else {
       pending.push(p);

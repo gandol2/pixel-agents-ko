@@ -38,3 +38,14 @@ export const DEFAULT_COLORS = {
   /** Hair: the palette square of this colour (the dark brown). */
   hairHex: '#342218',
 } as const;
+
+/** The dress code's hats (../dressCode.ts): a model's colour, found by
+ *  the word in the model's id. */
+export const MODEL_HATS = [
+  { model: 'haiku', color: '#ffffff' },
+  { model: 'sonnet', color: '#4cc26b' },
+  { model: 'opus', color: '#0072b2' },
+  { model: 'fable', color: '#a4161a' },
+] as const;
+/** Their outline: it keeps a hat apart from a body of the same colour. */
+export const HAT_OUTLINE = '#141413';

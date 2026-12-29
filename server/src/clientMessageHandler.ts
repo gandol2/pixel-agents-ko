@@ -11,7 +11,11 @@ import {
 } from './adapterSettings.js';
 import { resendAgentActivity } from './agentActivityResend.js';
 import { buildAgentDiagnostics } from './agentDiagnostics.js';
-import { existingAgentNicknames, existingAgentWorktrees } from './agentMessages.js';
+import {
+  existingAgentModels,
+  existingAgentNicknames,
+  existingAgentWorktrees,
+} from './agentMessages.js';
 import type { AgentRuntime } from './agentRuntime.js';
 import type { AgentStateStore } from './agentStateStore.js';
 import {
@@ -842,6 +846,7 @@ function handleWebviewReady(send: WsSend, ctx: ClientMessageContext): void {
     externalAgents,
     worktrees: existingAgentWorktrees(store),
     nicknames: existingAgentNicknames(store),
+    models: existingAgentModels(store),
   });
 
   // 6b. The live PC shells, privileged offices only: a view-only office sees

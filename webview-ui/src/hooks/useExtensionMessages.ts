@@ -8,6 +8,7 @@ import {
 import type {
   AgentLauncher,
   AgentMessageShow,
+  AgentNicknameChanged,
   AgentVisit,
   AgentWorktree,
   Directory,
@@ -524,6 +525,7 @@ export function useExtensionMessages(
           const ch = os.characters.get(id);
           if (ch && worktree) ch.worktree = worktree;
           os.setAgentNickname(id, msg.nickname as string | undefined);
+          os.setAgentModel(id, msg.model as string | undefined);
           if (isHeadlessAgent(msg.isExternal as boolean | undefined, runsTerminals)) {
             os.setHeadless(id, true);
           }
@@ -575,6 +577,7 @@ export function useExtensionMessages(
               headless: headlessAgents,
               worktrees: (msg.worktrees || {}) as Record<number, AgentWorktree>,
               nicknames: (msg.nicknames || {}) as Record<number, string>,
+              models: (msg.models || {}) as Record<number, string>,
             },
             layoutReadyRef.current,
             pendingAgents,
@@ -968,7 +971,14 @@ export function useExtensionMessages(
         os.setAgentWorktree(msg.id as number, msg.worktree as AgentWorktree | undefined);
         setAgents((prev) => [...prev]);
       } else if (msg.type === 'agentNicknameChanged') {
-        os.setAgentNickname(msg.id as number, msg.nickname as string);
+        const renamed = msg as AgentNicknameChanged;
+        os.setAgentNickname(renamed.id, renamed.nickname);
+        if (renamed.palette !== undefined) {
+          os.setAgentLook(renamed.id, renamed.palette, renamed.repeat ?? 0);
+        }
+        setAgents((prev) => [...prev]);
+      } else if (msg.type === 'agentModel') {
+        os.setAgentModel(msg.id as number, msg.model as string);
         setAgents((prev) => [...prev]);
       } else if (msg.type === 'agentContextUsage') {
         const id = msg.id as number;

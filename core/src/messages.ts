@@ -26,6 +26,7 @@ export type ServerMessage =
   | AgentTeamInfo
   | AgentWorktreeChanged
   | AgentNicknameChanged
+  | AgentModel
   | AgentContextUsage
   | AgentVisit
   | AgentMessageShow
@@ -159,6 +160,7 @@ export interface AgentCreated {
   seatId?: string;
   worktree?: AgentWorktree;
   nickname?: string;
+  model?: string;
   launchedBy?: AgentLauncher;
 }
 
@@ -190,6 +192,7 @@ export interface ExistingAgents {
   externalAgents: Record<string, boolean>;
   worktrees?: Record<string, AgentWorktree>;
   nicknames?: Record<string, string>;
+  models?: Record<string, string>;
 }
 
 export interface AgentSeatMeta {
@@ -286,6 +289,14 @@ export interface AgentNicknameChanged {
   type: 'agentNicknameChanged';
   id: number;
   nickname: string;
+  palette?: number;
+  repeat?: number;
+}
+
+export interface AgentModel {
+  type: 'agentModel';
+  id: number;
+  model: string;
 }
 
 export interface AgentContextUsage {

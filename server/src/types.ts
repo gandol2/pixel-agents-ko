@@ -61,6 +61,12 @@ export interface AgentState {
   /** The Nickname it was launched with (Pixel Office MCP): a label shown after
    *  its Directory, never a Teammate's name (`agentName`). */
   nickname?: string;
+  /** Its character was picked from the roster at launch, so the dress code
+   *  leaves it alone; kept with its conversation (conversations.ts). */
+  lookPicked?: boolean;
+  /** The model its newest turn ran on (else the one its launch asked for), as
+   *  the CLI names it: its hat's colour. Transient: read from its transcript. */
+  model?: string;
   /** The agent that launched this one through the Pixel Office MCP, and its
    *  first message's gist: told to the offices with its `agentCreated` only.
    *  Transient, never persisted. */

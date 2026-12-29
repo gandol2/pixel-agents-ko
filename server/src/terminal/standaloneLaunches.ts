@@ -141,7 +141,7 @@ export async function resumeInDirectory(
           ...options,
           // The asked seat wins over the one it sat in; without one, its old seat.
           asks: checked.asks,
-          palette: request.palette ?? options.palette,
+          palette: request.palette,
         });
         if (id !== null && request.palette !== undefined) recordPick(store, request.palette);
         return id;

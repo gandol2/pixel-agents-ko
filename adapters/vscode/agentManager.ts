@@ -7,7 +7,11 @@ import type { StateAdapter } from '../../core/src/adapter.js';
 import type { Directory } from '../../core/src/messages.js';
 import type { PersistedAgent } from '../../core/src/schemas.js';
 import { resendAgentActivity } from '../../server/src/agentActivityResend.js';
-import { existingAgentNicknames, existingAgentWorktrees } from '../../server/src/agentMessages.js';
+import {
+  existingAgentModels,
+  existingAgentNicknames,
+  existingAgentWorktrees,
+} from '../../server/src/agentMessages.js';
 import {
   isPersistedSpawnChild,
   restoredAgentInit,
@@ -604,6 +608,7 @@ export function sendExistingAgents(
     externalAgents,
     worktrees: existingAgentWorktrees(agents),
     nicknames: existingAgentNicknames(agents),
+    models: existingAgentModels(agents),
   });
   // Note: sendCurrentAgentStatuses is called separately AFTER layoutLoaded
   // so that agentStatus/agentToolStart messages arrive after characters are created.

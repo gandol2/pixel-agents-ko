@@ -60,9 +60,9 @@ import { ToolOverlay } from './office/components/ToolOverlay.js';
 import { EditorState } from './office/editor/editorState.js';
 import { EditorToolbar } from './office/editor/EditorToolbar.js';
 import { OfficeState } from './office/engine/officeState.js';
+import { registerGuiseOffice } from './office/guise.js';
 import { isRotatable } from './office/layout/furnitureCatalog.js';
 import { migrateLayoutColors } from './office/layout/layoutSerializer.js';
-import { ghostOf, registerGhosts } from './office/nameless.js';
 import { overlayProjection } from './office/projection.js';
 import { getPetCount } from './office/sprites/petSpriteData.js';
 import { EditTool, type OfficeLayout, TILE_SIZE } from './office/types.js';
@@ -99,13 +99,10 @@ const editorState = new EditorState();
 // Installed only under the e2e harness so they never patch prototypes or grow
 // unbounded logs in a real user's session.
 if (isE2E) installTestHooks(officeStateRef);
-registerGhosts(
-  (ch) => officeStateRef.current?.areaColorOf(ch) ?? null,
-  (id) => {
-    const ch = officeStateRef.current?.characters.get(id);
-    return ch ? ghostOf(ch) : undefined;
-  },
-);
+registerGuiseOffice({
+  areaColorOf: (ch) => officeStateRef.current?.areaColorOf(ch) ?? null,
+  character: (id) => officeStateRef.current?.characters.get(id),
+});
 
 /** The name of the character a palette wears, in the cast as it stands. */
 const characterNameOf = (palette: number): string | undefined =>

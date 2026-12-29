@@ -24,7 +24,7 @@ import { sameFolder } from './pathKey.js';
 import { hookProviders } from './providers/index.js';
 import { transcriptSuffix } from './transcriptNames.js';
 import type { AgentState } from './types.js';
-import { branchAt } from './worktreeGit.js';
+import { branchAt, linkedCheckoutRoot } from './worktreeGit.js';
 import {
   directorySpellings,
   isWorktreeProjectDirOf,
@@ -74,14 +74,22 @@ export function listedDirectoryPath(directoryPath: string): string {
   return currentDirectories().find((d) => sameFolder(d.path, directoryPath))?.path ?? directoryPath;
 }
 
-/** The Directory an adopted session runs in itself (not in a worktree of it):
- *  by its cwd when known, else by its project dir's name. */
+/** The Directory an adopted session runs in itself (not in a worktree under
+ *  it, worktreeAttribution's): by its cwd when known, else by its project dir's
+ *  name. A git worktree kept somewhere else (Paseo's, in its own folder) counts
+ *  as the Directory it is a checkout of. */
 export function directoryRunIn(
   cwd: string | undefined,
   projectDir: string | undefined,
 ): AttributionDirectory | undefined {
   const directories = currentDirectories();
-  if (cwd) return directories.find((d) => sameFolder(d.path, cwd));
+  if (cwd) {
+    const at = (folder: string) => directories.find((d) => sameFolder(d.path, folder));
+    const own = at(cwd);
+    if (own) return own;
+    const main = linkedCheckoutRoot(cwd);
+    return main ? at(main) : undefined;
+  }
   if (!projectDir) return undefined;
   const filedAs = path.basename(projectDir);
   return directories.find((d) =>

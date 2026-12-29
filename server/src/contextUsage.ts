@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 
 import type { HookProvider, ReportedContext } from '../../core/src/provider.js';
+import { agentModelMessage } from './agentMessages.js';
 import type { AgentStateStore } from './agentStateStore.js';
 import {
   CONTEXT_SEED_TAIL_BYTES,
@@ -78,7 +79,13 @@ function applyContextTokens(
   tokens: number,
   fromMainChain: boolean,
   declaredWindow: number | undefined,
+  model: string | undefined,
 ): void {
+  // The record that says what fills the context names the model it filled.
+  if (model && model !== agent.model) {
+    agent.model = model;
+    agents.broadcast({ ...agentModelMessage(agentId, model) });
+  }
   if (fromMainChain) agent.sawMainChainUsage = true;
   // A named model wins over the running estimate -- switching models mid-session
   // genuinely changes the window, and the provider knows it while we're only
@@ -166,13 +173,24 @@ export function updateContextUsage(
   if (tokens <= 0) return;
   const isSidechain = (record as TranscriptRecord | null)?.isSidechain === true;
   if (isSidechain && agent.sawMainChainUsage) return;
-  applyContextTokens(agentId, agent, agents, tokens, !isSidechain, windowFor(record, provider));
+  applyContextTokens(
+    agentId,
+    agent,
+    agents,
+    tokens,
+    !isSidechain,
+    windowFor(record, provider),
+    modelOf(record),
+  );
 }
 
 /** The provider's window for whichever model wrote this record. */
 function windowFor(record: unknown, provider?: HookProvider | null): number | undefined {
-  return provider?.contextWindowForModel?.((record as TranscriptRecord | null)?.message?.model);
+  return provider?.contextWindowForModel?.(modelOf(record));
 }
+
+const modelOf = (record: unknown): string | undefined =>
+  (record as TranscriptRecord | null)?.message?.model;
 
 /**
  * Seed the gauge from a transcript's tail when watching starts.
@@ -213,7 +231,7 @@ export function seedContextUsage(
   // Newest first. Main-chain wins; sidechain is the fallback that makes
   // teammate transcripts (sidechain-only files) work.
   const lines = text.split('\n');
-  let sidechain: { tokens: number; window: number | undefined } | null = null;
+  let sidechain: { tokens: number; window: number | undefined; model?: string } | null = null;
   for (let i = lines.length - 1; i >= 0; i--) {
     const line = lines[i];
     if (!line) continue;
@@ -226,13 +244,29 @@ export function seedContextUsage(
     const tokens = extractContextTokens(record);
     if (tokens <= 0) continue;
     if ((record as TranscriptRecord).isSidechain === true) {
-      sidechain ??= { tokens, window: windowFor(record, provider) };
+      sidechain ??= { tokens, window: windowFor(record, provider), model: modelOf(record) };
       continue;
     }
-    applyContextTokens(agentId, agent, agents, tokens, true, windowFor(record, provider));
+    applyContextTokens(
+      agentId,
+      agent,
+      agents,
+      tokens,
+      true,
+      windowFor(record, provider),
+      modelOf(record),
+    );
     return;
   }
   if (sidechain) {
-    applyContextTokens(agentId, agent, agents, sidechain.tokens, false, sidechain.window);
+    applyContextTokens(
+      agentId,
+      agent,
+      agents,
+      sidechain.tokens,
+      false,
+      sidechain.window,
+      sidechain.model,
+    );
   }
 }

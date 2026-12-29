@@ -5,8 +5,9 @@
  * created, so every connected client draws the same character.
  */
 
+import { characterForNickname } from '../../core/src/characters/dressCode.js';
 import type { Directory } from '../../core/src/messages.js';
-import { chooseLook } from '../../core/src/paletteUtils.js';
+import { chooseLook, rosterPick } from '../../core/src/paletteUtils.js';
 import type { AgentStateStore } from './agentStateStore.js';
 import { getCharacterProfiles } from './characterProfilesStore.js';
 import { readConfig } from './configPersistence.js';
@@ -46,8 +47,8 @@ function directoryDefaults(): Set<number> {
 /**
  * Give a session the office did not start (adopted) its look and Nickname:
  * those stay the same when the office restarts or the session is adopted again.
- * First match wins: the character it wore before when that is one of its
- * Directory's defaults, a Directory default no one wears, the character it wore
+ * First match wins: the character its Nickname names (the dress code), the one
+ * it wore before when that is one of its Directory's defaults, a Directory default no one wears, the character it wore
  * before, a random one. A character someone else wears by now is not taken back.
  */
 export function assignAdoptedLook(
@@ -69,33 +70,55 @@ export function assignAdoptedLook(
   const defaults = directory?.characters ?? [];
   const before = remembered && free(remembered.palette) ? remembered.palette : undefined;
   const keep = before !== undefined && (defaults.includes(before) || !defaults.some(free));
-  assignPaletteIfNeeded(agent, store, { picked: keep ? before : undefined, directory });
+  assignPaletteIfNeeded(agent, store, { remembered: keep ? before : undefined, directory });
 }
 
 /** What a launch asks of a new agent's look. */
 export interface LaunchLook {
-  /** A character picked from the roster (a palette index). */
+  /** A character picked from the roster (a palette index): wins over the dress code. */
   picked?: number;
+  /** The character it wore before, when it should have that one back. */
+  remembered?: number;
   /** The Directory launched into: its default characters. */
   directory?: Pick<Directory, 'characters' | 'characterOrder'>;
 }
 
 /**
- * Give an agent its look (core chooseLook: the roster pick, else a Directory
+ * Dress an agent by its Nickname (core dressCode.ts): the same Nickname wears
+ * the same character however often its agent leaves and returns, and whoever
+ * else wears it. Not one whose character was picked for it. Returns whether
+ * the dress code names its character.
+ */
+export function dressByNickname(agent: AgentState): boolean {
+  if (!agent.nickname || agent.lookPicked || conversationLook(agent.sessionId)?.picked) {
+    return false;
+  }
+  const palette = characterForNickname(getCharacterProfiles(), agent.nickname);
+  if (palette === undefined) return false;
+  agent.palette = palette;
+  agent.repeat = 0;
+  return true;
+}
+
+/**
+ * Give an agent its look: the character its Nickname names (dressByNickname,
+ * also for one restored with a look), else core chooseLook's (the roster pick,
+ * else the character it wore before, else a Directory
  * default no one wears, else a random character no one wears; a character
- * already in the office as its next repeat). A no-op for an agent that
- * already has one (restored, or a teammate that copied its lead's).
+ * already in the office as its next repeat). Otherwise a no-op for an agent
+ * that already has one (restored, or a teammate that copied its lead's).
  */
 export function assignPaletteIfNeeded(
   agent: AgentState,
   store: AgentStateStore,
   launch: LaunchLook = {},
 ): void {
-  if (agent.palette !== undefined) return;
+  if (rosterPick(launch.picked, getPaletteCount()) !== undefined) agent.lookPicked = true;
+  if (dressByNickname(agent) || agent.palette !== undefined) return;
   const look = chooseLook({
     paletteCount: getPaletteCount(),
     worn: [...store.values()].filter((existing) => existing.id !== agent.id),
-    picked: launch.picked,
+    picked: launch.picked ?? launch.remembered,
     directory: launch.directory,
     reserved: directoryDefaults(),
   });

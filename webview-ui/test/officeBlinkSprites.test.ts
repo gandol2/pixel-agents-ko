@@ -1,3 +1,5 @@
+/* eslint-disable pixel-agents/no-inline-colors -- the colours under test are data, not UI colours */
+
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -59,6 +61,30 @@ it('office characters shut their eyes mid-blink, facing the viewer', () => {
     const repeatShut = getCharacterSprites(i, 1, true);
     expect(differs(repeatShut.walk[Direction.DOWN][1], shut.walk[Direction.DOWN][1])).toBe(true);
   });
+  stop();
+});
+
+it('a dressed character wears its Area and model, whichever copy it is, and blinks', () => {
+  const member = { ...DEFAULT_CHARACTER_PROFILES[0], id: 'm', name: '🧑‍💼팀원', hat: 'plain_cap' };
+  const stop = sync([DEFAULT_CHARACTER_PROFILES[1], member]);
+  const dress = { skin: '#a8e6a1', hat: '#0072b2' };
+  const front = (repeat: number, blink: boolean, guise = dress) =>
+    getCharacterSprites(1, repeat, blink, guise).walk[Direction.DOWN][1];
+  const colours = new Set(front(0, false).flat());
+  for (const hex of ['#a8e6a1', '#0072b2', '#141413']) {
+    expect([...colours].map((c) => c.toLowerCase())).toContain(hex);
+  }
+  expect(differs(front(0, false), front(1, false))).toBe(false);
+  expect(differs(front(0, false), front(0, true))).toBe(true);
+  expect(differs(front(0, false), front(0, false, { ...dress, hat: '#a4161a' }))).toBe(true);
+  stop();
+});
+
+it('a cast with no rank sample is never dressed', () => {
+  const stop = sync(DEFAULT_CHARACTER_PROFILES);
+  expect(getCharacterSprites(0, 1, false, { skin: '#a8e6a1', hat: null })).toBe(
+    getCharacterSprites(0, 1),
+  );
   stop();
 });
 

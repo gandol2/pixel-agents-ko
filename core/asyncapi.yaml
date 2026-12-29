@@ -102,6 +102,8 @@ components:
         - $ref: '#/components/schemas/AgentWorktreeChanged'
         # Nickname changed while running
         - $ref: '#/components/schemas/AgentNicknameChanged'
+        # The model an agent runs on
+        - $ref: '#/components/schemas/AgentModel'
         # Context window
         - $ref: '#/components/schemas/AgentContextUsage'
         # Visits (a character sent somewhere through the Pixel Office MCP)
@@ -294,6 +296,9 @@ components:
             The Nickname the agent was launched with (Pixel Office MCP
             launch_agent): shown after its Directory on its card and label.
             Only a label: it never makes the agent a Teammate.
+        model:
+          type: string
+          description: The model it was launched on, when the launch named one (see agentModel).
         launchedBy:
           $ref: '#/components/schemas/AgentLauncher'
 
@@ -379,6 +384,13 @@ components:
           description: >-
             Map of agent ID (string) to the Nickname it was launched with, for
             the agents launched with one.
+          additionalProperties:
+            type: string
+        models:
+          type: object
+          description: >-
+            Map of agent ID (string) to the model it runs on (see agentModel),
+            for the agents whose model is known.
           additionalProperties:
             type: string
 
@@ -582,7 +594,9 @@ components:
     AgentNicknameChanged:
       description: |
         A running agent got another Nickname (the Pixel Office MCP's
-        rename_agent): its label and card follow.
+        rename_agent): its label and card follow. `palette` and `repeat` are
+        the look it wears from now on (the dress code picks a character by
+        Nickname).
       type: object
       additionalProperties: false
       required: [type, id, nickname]
@@ -592,6 +606,26 @@ components:
         id:
           type: integer
         nickname:
+          type: string
+        palette:
+          type: integer
+        repeat:
+          type: integer
+
+    AgentModel:
+      description: |
+        The model an agent's newest turn ran on, as its CLI names it (Claude
+        Code: `claude-opus-5-6`), read from its transcript; sent when it is
+        first known and when it changes. The dress code colours the hat by it.
+      type: object
+      additionalProperties: false
+      required: [type, id, model]
+      properties:
+        type:
+          const: agentModel
+        id:
+          type: integer
+        model:
           type: string
 
     AgentContextUsage:

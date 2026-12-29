@@ -512,12 +512,18 @@ export class OfficeState {
   }
 
   /** The colour of the Area `ch` belongs to: its Directory's first mapped Area,
-   *  else the Area its seat is in; null with neither. */
+   *  else the one named like its Directory, else the Area its seat is in; null
+   *  with none. */
   areaColorOf(ch: Pick<Character, 'directoryName' | 'seatId'>): string | null {
-    const label =
-      (ch.directoryName ? this.areaMappings[ch.directoryName]?.[0] : undefined) ??
-      (ch.seatId ? this.seatZone(ch.seatId) : null);
-    return this.layout.areas?.find((a) => a.label === label)?.color ?? null;
+    const colorOf = (label: string | null | undefined) =>
+      this.layout.areas?.find((a) => a.label === label)?.color;
+    const mapped = ch.directoryName ? this.areaMappings[ch.directoryName]?.[0] : undefined;
+    return (
+      colorOf(mapped) ??
+      colorOf(ch.directoryName) ??
+      colorOf(ch.seatId ? this.seatZone(ch.seatId) : null) ??
+      null
+    );
   }
 
   /**
@@ -980,7 +986,13 @@ export class OfficeState {
     if (ch) ch.nickname = nickname;
   }
 
-  /** Give an agent a new look (its character moved in the list); its sub-agents wear it too. */
+  /** Give an agent the model it runs on (its hat's colour). */
+  setAgentModel(agentId: number, model: string | undefined): void {
+    const ch = this.characters.get(agentId);
+    if (ch) ch.model = model;
+  }
+
+  /** Give an agent a new look (its character moved in the list, or it got another Nickname); its sub-agents wear it too. */
   setAgentLook(agentId: number, palette: number, repeat: number): void {
     for (const ch of this.characters.values()) {
       if (ch.id === agentId || (ch.isSubagent && ch.parentAgentId === agentId)) {

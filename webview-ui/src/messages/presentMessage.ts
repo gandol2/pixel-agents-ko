@@ -10,7 +10,7 @@
 import { MESSAGE_DIALOG_ARRIVE_TIMEOUT_MS } from '../constants.js';
 import { prefersReducedMotion } from '../hooks/usePresence.js';
 import type { OfficeState } from '../office/engine/officeState.js';
-import { ghostOf } from '../office/nameless.js';
+import { guiseOf } from '../office/guise.js';
 import {
   messageDialogShown,
   type MessageSpeaker,
@@ -31,7 +31,7 @@ function speakerOf(os: OfficeState, id: number): MessageSpeaker | null {
   const ch = os.characters.get(id);
   const name = os.pieces.nameOf(id);
   if (!ch || name === null) return null;
-  return { id, palette: ch.palette, repeat: ch.repeat, name, ghost: ghostOf(ch) };
+  return { id, palette: ch.palette, repeat: ch.repeat, name, guise: guiseOf(ch) };
 }
 
 /**

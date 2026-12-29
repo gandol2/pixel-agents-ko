@@ -67,9 +67,15 @@ export interface LaunchStandaloneAgentOptions {
    *  absent, the Directory's default characters apply, else a random pick. */
   palette?: number;
   /** Resume this past session instead of starting a new one: same session
-   *  id, same transcript (read from its end), and the seat its agent sat in
-   *  when that one is free. */
-  resume?: { sessionId: string; transcript: string; seatId?: string };
+   *  id, same transcript (read from its end), the Nickname and character its
+   *  agent had, and the seat it sat in when that one is free. */
+  resume?: {
+    sessionId: string;
+    transcript: string;
+    seatId?: string;
+    palette?: number;
+    nickname?: string;
+  };
   /** The Worktree `cwd` is, when the launch made one: its agent wears the
    *  marker and branch (still named after `directory`). */
   worktree?: AgentState['worktree'];
@@ -155,7 +161,8 @@ export function launchStandaloneAgent(
     providerId: provider.id,
     seatId: options.asks?.seatId ?? options.resume?.seatId,
     worktree: options.worktree,
-    nickname: options.asks?.nickname,
+    nickname: options.asks?.nickname ?? options.resume?.nickname,
+    model: options.asks?.model,
     ...(options.asks?.launchedBy !== undefined
       ? {
           launchedBy: {
@@ -181,7 +188,11 @@ export function launchStandaloneAgent(
   // Server-side, like every other creation path: the palette rides the
   // agentCreated broadcast and is persisted with the agent, so a reload
   // restores the same character without the webview having to save it back.
-  assignPaletteIfNeeded(agent, store, { picked: options.palette, directory });
+  assignPaletteIfNeeded(agent, store, {
+    picked: options.palette,
+    remembered: options.resume?.palette,
+    directory,
+  });
 
   let session;
   try {

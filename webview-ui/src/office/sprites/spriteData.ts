@@ -1,8 +1,9 @@
 import { SEATED_FRAME, SHEET_FRAMES } from '../../../../core/src/assets/seatedFrame.js';
+import type { Dress } from '../../../../core/src/characters/dressCode.js';
 import { DEFAULT_CHARACTER_PROFILES } from '../../../../core/src/defaultCharacterProfiles.js';
 import type { SpeechBubbleKind } from '../agentLabelView.js';
 import { ghostSheet } from '../ghostSprites.js';
-import type { Ghost } from '../nameless.js';
+import type { Guise } from '../guise.js';
 import type { Direction, SpriteData } from '../types.js';
 import { Direction as Dir } from '../types.js';
 import bubblePermissionData from './bubble-permission.json';
@@ -58,16 +59,23 @@ type VariantSource = (
 ) => LoadedCharacterData | null;
 let variants: VariantSource | null = null;
 
+/** A palette's sheet in a dress (its eyes shut when `blink`, if it blinks), or
+ *  null to draw it undressed (no dress code, or an external sprite). */
+type DressSource = (palette: number, dress: Dress, blink: boolean) => LoadedCharacterData | null;
+let dresses: DressSource | null = null;
+
 /**
  * Set the character sprites (the cast's sheets, then external char_N.png) and
- * where their repeats come from, together: both describe the same cast.
+ * where their repeats and dresses come from, together: all describe the same cast.
  */
 export function setCharacterTemplates(
   data: LoadedCharacterData[],
   variantSource: VariantSource | null = null,
+  dressSource: DressSource | null = null,
 ): void {
   loadedCharacters = data;
   variants = variantSource;
+  dresses = dressSource;
   // Clear cache so sprites are rebuilt from loaded data
   spriteCache.clear();
   templatesVersion++;
@@ -128,25 +136,36 @@ function emptySprite(w: number, h: number): SpriteData {
 }
 
 /** A character's sprites: its own sheet, or the nth repeat's (its clothes recoloured),
- *  with its eyes shut when `blink`. */
+ *  with its eyes shut when `blink`; or what its guise draws instead (a dressed
+ *  character is never a recoloured repeat). */
 export function getCharacterSprites(
   paletteIndex: number,
   repeat = 0,
   blink = false,
-  ghost?: Ghost,
+  guise?: Guise,
 ): CharacterSprites {
-  const cacheKey = ghost
-    ? `ghost:${ghost.color}:${blink ? 1 : 0}`
-    : `${paletteIndex}:${repeat}:${blink ? 1 : 0}`;
+  const cacheKey = !guise
+    ? `${paletteIndex}:${repeat}:${blink ? 1 : 0}`
+    : guise.ghost
+      ? `ghost:${guise.color}:${blink ? 1 : 0}`
+      : `dress:${paletteIndex}:${repeat}:${guise.skin}:${guise.hat}:${blink ? 1 : 0}`;
   const cached = spriteCache.get(cacheKey);
   if (cached) return cached;
 
   let sprites: CharacterSprites;
 
-  if (ghost || loadedCharacters) {
+  if (guise?.ghost || loadedCharacters) {
     let char: LoadedCharacterData;
-    if (ghost) {
-      char = ghostSheet(ghost.color, blink);
+    if (guise?.ghost) {
+      char = ghostSheet(guise.color, blink);
+    } else if (guise) {
+      const dress = dresses?.(paletteIndex % loadedCharacters!.length, guise, blink);
+      if (!dress) {
+        sprites = getCharacterSprites(paletteIndex, repeat, blink);
+        spriteCache.set(cacheKey, sprites);
+        return sprites;
+      }
+      char = dress;
     } else {
       // Use pre-colored character sprites directly (no palette swapping)
       const loaded = loadedCharacters!;

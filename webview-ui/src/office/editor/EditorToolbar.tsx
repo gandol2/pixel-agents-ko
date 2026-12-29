@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 
+import { similarArea } from '../../../../core/src/layout/areaColors.js';
 import type { SectionKind } from '../../../../core/src/layout/sections.js';
 import { Button } from '../../components/ui/Button.js';
 import { ColorPicker } from '../../components/ui/ColorPicker.js';
@@ -496,6 +497,7 @@ export function EditorToolbar({
                 <AreaCard
                   key={area.label}
                   area={area}
+                  lookalike={similarArea(area, areas)?.label}
                   isSelected={selectedAreaLabel === area.label}
                   onSelect={() => onSelectArea(area.label)}
                   onRename={(newLabel) => onRenameArea(area.label, newLabel)}
@@ -859,6 +861,7 @@ function AreaAddRow({
 
 function AreaCard({
   area,
+  lookalike,
   isSelected,
   onSelect,
   onRename,
@@ -869,6 +872,8 @@ function AreaCard({
   onAreaMappingChange,
 }: {
   area: AreaDefinition;
+  /** Another Area whose colour looks like this one's. */
+  lookalike?: string;
   isSelected: boolean;
   onSelect: () => void;
   onRename: (newLabel: string) => void;
@@ -962,6 +967,11 @@ function AreaCard({
           x
         </Button>
       </div>
+      {lookalike !== undefined && (
+        <span className="text-xs text-warning" title={lookalike}>
+          Color too close to {lookalike}
+        </span>
+      )}
 
       <div className="flex flex-col gap-2 max-h-80 overflow-y-auto pixel-scrollbar">
         {mappedFolders.length === 0 ? (

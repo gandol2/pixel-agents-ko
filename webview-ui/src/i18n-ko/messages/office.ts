@@ -152,6 +152,7 @@ export const office: Readonly<Record<string, string>> = {
   'Add Area': '구역 추가',
   'Add a new Area': '새 구역 추가',
   'Area color': '구역 색상',
+  'Color too close to {0}': '{0} 구역과 색이 비슷합니다',
   '{0} — double-click to rename': '{0} (두 번 클릭해 이름 변경)',
   'Remove area': '구역 제거',
   'No folders mapped': '연결된 폴더 없음',

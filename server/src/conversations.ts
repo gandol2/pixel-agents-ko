@@ -45,6 +45,8 @@ export type ConversationLook = Omit<AgentLook, 'id'> & {
   seatId?: string;
   /** The Nickname its agent had. */
   nickname?: string;
+  /** Its character was picked for it: the dress code leaves it alone. */
+  picked?: true;
   /** When it was last recorded (ms), for pruning. */
   at: number;
 };
@@ -68,6 +70,7 @@ function readLooks(): Looks {
         repeat: l.repeat!,
         seatId: typeof l.seatId === 'string' ? l.seatId : undefined,
         nickname: typeof l.nickname === 'string' && l.nickname ? l.nickname : undefined,
+        ...(l.picked === true ? { picked: true as const } : {}),
         at: typeof l.at === 'number' ? l.at : 0,
       };
     }
@@ -134,11 +137,13 @@ export function recordConversationLooks(
       continue;
     }
     const before = looks[agent.sessionId];
+    const picked = agent.lookPicked || (before?.picked && before.palette === agent.palette);
     const look: ConversationLook = {
       palette: agent.palette,
       repeat: agent.repeat ?? 0,
       seatId: typeof meta.seatId === 'string' ? meta.seatId : before?.seatId,
       nickname: agent.nickname ?? before?.nickname,
+      ...(picked ? { picked: true as const } : {}),
       at: now,
     };
     if (
@@ -146,7 +151,8 @@ export function recordConversationLooks(
       before.palette === look.palette &&
       before.repeat === look.repeat &&
       before.seatId === look.seatId &&
-      before.nickname === look.nickname
+      before.nickname === look.nickname &&
+      before.picked === look.picked
     ) {
       continue;
     }

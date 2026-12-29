@@ -152,6 +152,8 @@ export interface Character extends Blinker {
   currentTool: string | null;
   /** Palette index (0-5) */
   palette: number;
+  /** The model it runs on, once known: its hat's colour (guise.ts) */
+  model?: string;
   /** Which copy of its character this is (0 = the first, n = its nth repeat,
    *  drawn in the nth repeat clothes colour; core/src/characters/repeatClothes.ts) */
   repeat: number;

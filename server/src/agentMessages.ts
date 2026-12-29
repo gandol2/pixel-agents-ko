@@ -1,4 +1,5 @@
 import type {
+  AgentModel,
   AgentNicknameChanged,
   AgentWorktree,
   AgentWorktreeChanged,
@@ -27,6 +28,7 @@ export function agentCreatedMessage(id: number, agent: AgentState): Record<strin
     // The office shows name and branch; the folder stays server-side.
     worktree: officeWorktree(agent),
     nickname: agent.nickname,
+    model: agent.model,
     launchedBy: agent.launchedBy,
   };
 }
@@ -44,9 +46,36 @@ export function agentWorktreeChangedMessage(id: number, agent: AgentState): Agen
   return { type: 'agentWorktreeChanged', id, ...(worktree ? { worktree } : {}) };
 }
 
-/** `agentNicknameChanged`: a running agent got another Nickname (rename_agent). */
-export function agentNicknameChangedMessage(id: number, nickname: string): AgentNicknameChanged {
-  return { type: 'agentNicknameChanged', id, nickname };
+/** `agentNicknameChanged`: a running agent got another Nickname (rename_agent),
+ *  and with it the look the dress code gives that Nickname. */
+export function agentNicknameChangedMessage(
+  id: number,
+  nickname: string,
+  look: Pick<AgentState, 'palette' | 'repeat'>,
+): AgentNicknameChanged {
+  return {
+    type: 'agentNicknameChanged',
+    id,
+    nickname,
+    ...(look.palette !== undefined ? { palette: look.palette, repeat: look.repeat ?? 0 } : {}),
+  };
+}
+
+/** `agentModel`: the model an agent's newest turn ran on. */
+export function agentModelMessage(id: number, model: string): AgentModel {
+  return { type: 'agentModel', id, model };
+}
+
+/** `existingAgents.models`: the model of every agent whose model is known,
+ *  keyed by id. One builder for both surfaces, like existingAgentWorktrees. */
+export function existingAgentModels(
+  agents: Iterable<[number, AgentState]>,
+): Record<number, string> {
+  const out: Record<number, string> = {};
+  for (const [id, agent] of agents) {
+    if (agent.model) out[id] = agent.model;
+  }
+  return out;
 }
 
 /**

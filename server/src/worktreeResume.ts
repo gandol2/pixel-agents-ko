@@ -114,11 +114,12 @@ export async function resumeConversation(
   const options: LaunchStandaloneAgentOptions = {
     directory,
     cwd: resume.directoryPath,
-    palette: resume.look?.palette,
     resume: {
       sessionId: resume.sessionId,
       transcript: resume.transcript,
       seatId: resume.look?.seatId,
+      palette: resume.look?.palette,
+      nickname: resume.look?.nickname,
     },
   };
   const worktree = resume.worktree;

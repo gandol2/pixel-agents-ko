@@ -248,7 +248,9 @@ describe('callers of the Pixel Office MCP (composed server, mock-claude in a PTY
     ).toEqual({ agent_id: id, nickname: '[인테리어업자]' });
     h.store.off('broadcast', listen);
     expect(h.store.get(id)).toMatchObject({ nickname: '[인테리어업자]', sessionId });
-    expect(heard).toContainEqual({ type: 'agentNicknameChanged', id, nickname: '[인테리어업자]' });
+    expect(heard).toContainEqual(
+      expect.objectContaining({ type: 'agentNicknameChanged', id, nickname: '[인테리어업자]' }),
+    );
     for (const nickname of ['  ', 'x'.repeat(33), 'a\nb']) {
       const refused = await h.callJson(client, 'rename_agent', { agent_id: id, nickname });
       expect(refused.error).toMatch(/nickname/);

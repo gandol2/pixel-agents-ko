@@ -3,17 +3,17 @@
  * from external assets. Follows the cast store as a subscriber; the store
  * doesn't know about the office. A repeated character's sheet (repeatClothes.ts) is
  * rendered on demand: a profile's with its clothes recoloured, an external sprite
- * hue-turned whole.
+ * hue-turned whole. So is a character in the dress code's colours (dressCode.ts).
  */
 
 import { sheetToDirectionSprites } from '../../../core/src/assets/characterSheet.js';
 import { SHEET_FRAMES } from '../../../core/src/assets/seatedFrame.js';
 import type { CharacterDirectionSprites } from '../../../core/src/assets/types.js';
 import type { CharacterProfile } from '../../../core/src/characterProfiles.js';
-import type { CharacterRenderer } from '../../../core/src/characters/renderer.js';
+import { dressedSheet, hasDressCode } from '../../../core/src/characters/dressCode.js';
 import { repeatHueTurn, withRepeatClothes } from '../../../core/src/characters/repeatClothes.js';
 import { SHEET_W } from '../../../core/src/characters/sheet.js';
-import { canBlink } from '../../../core/src/characters/slots.js';
+import { canBlink, type RenderProfile } from '../../../core/src/characters/slots.js';
 import { CAST_OFFICE_SYNC_MS } from '../constants.js';
 import { adjustSprite } from '../office/colorize.js';
 import { setCharacterTemplates } from '../office/sprites/spriteData.js';
@@ -71,17 +71,16 @@ function hueTurned(sprites: CharacterDirectionSprites, repeat: number): Characte
   return { down: turn(sprites.down), up: turn(sprites.up), right: turn(sprites.right) };
 }
 
-/** `worn`'s sprites with the eyes shut, or null when `profile` can't blink. */
+/** `worn`'s sprites with the eyes shut, or null when it can't blink. */
 function blinkSprites(
-  renderer: CharacterRenderer,
-  profile: CharacterProfile,
   worn: CharacterProfile,
+  sheetOf: (p: RenderProfile) => Uint8ClampedArray,
 ): CharacterDirectionSprites | null {
-  if (!canBlink(profile, false)) return null;
-  const shut = officeSpritesOf(renderer.sheet({ ...worn, blink: true }));
-  if (canBlink(profile, true)) return shut;
+  if (!canBlink(worn, false)) return null;
+  const shut = officeSpritesOf(sheetOf({ ...worn, blink: true }));
+  if (canBlink(worn, true)) return shut;
   // Bare eyes keep their reading frames open: a blink there would flash the glasses.
-  return withOpenReading(shut, officeSpritesOf(renderer.sheet(worn)));
+  return withOpenReading(shut, officeSpritesOf(sheetOf(worn)));
 }
 
 function sync(): void {
@@ -91,15 +90,25 @@ function sync(): void {
   if (!renderer || !profiles.length) return;
   const sprites = profiles.map((p) => officeSpritesOf(renderer.sheet(p)));
   // The repeats are drawn from this same cast, so they never fall out of step.
-  setCharacterTemplates([...sprites, ...external], (palette, repeat, blink) => {
+  const repeatOf = (palette: number, repeat: number, blink: boolean) => {
     const profile = profiles[palette];
     if (profile) {
       const worn = repeat ? withRepeatClothes(profile, repeat) : profile;
-      return blink ? blinkSprites(renderer, profile, worn) : officeSpritesOf(renderer.sheet(worn));
+      return blink
+        ? blinkSprites(worn, (p) => renderer.sheet(p))
+        : officeSpritesOf(renderer.sheet(worn));
     }
     // External char_N.png sprites have no eyes to shut.
     const sprite = blink ? null : external[palette - profiles.length];
     return sprite ? hueTurned(sprite, repeat) : null;
+  };
+  const dressCode = hasDressCode(profiles);
+  setCharacterTemplates([...sprites, ...external], repeatOf, (palette, dress, blink) => {
+    const profile = dressCode ? profiles[palette] : undefined;
+    if (!profile) return null;
+    const sheetOf = (p: RenderProfile) => dressedSheet(renderer, p, dress);
+    const shut = blink ? blinkSprites(profile, sheetOf) : null;
+    return shut ?? officeSpritesOf(sheetOf(profile));
   });
   synced = true;
 }

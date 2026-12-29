@@ -360,6 +360,21 @@ export function gitDirOf(folder: string): string | null {
   return dotGit.kind === 'none' ? null : dotGit.gitDir;
 }
 
+/** The main checkout of the linked worktree `folder` is in (at its root or
+ *  below), read from its `.git` file; null when it is in none. */
+export function linkedCheckoutRoot(folder: string): string | null {
+  for (let at = path.resolve(folder); ; at = path.dirname(at)) {
+    const dotGit = readDotGit(at);
+    if (dotGit.kind !== 'none') {
+      // `<main checkout>/.git/worktrees/<id>`; a submodule's is elsewhere.
+      const common =
+        dotGit.kind === 'file' && dotGit.gitDir && path.resolve(dotGit.gitDir, '../..');
+      return common && path.basename(common) === '.git' ? path.dirname(common) : null;
+    }
+    if (path.dirname(at) === at) return null;
+  }
+}
+
 const branchCache = new Map<string, { branch: string | null; at: number }>();
 
 /**
