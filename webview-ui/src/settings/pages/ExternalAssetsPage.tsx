@@ -7,6 +7,7 @@ import type {
 } from '../../../../core/src/messages.js';
 import { Button } from '../../components/ui/Button.js';
 import { PixelText } from '../../components/ui/PixelText.js';
+import { tr } from '../../i18n-ko/translate.js';
 import { isBrowserRuntime } from '../../runtime.js';
 import { transport } from '../../transport/index.js';
 import { useExternalAssets } from '../externalAssetsStore.js';
@@ -175,7 +176,7 @@ function AssetEntry({ asset }: { asset: ExternalAsset }) {
               {ORIGIN_LABEL[asset.origin]} {KIND_LABEL[asset.kind]}
             </span>
             {counts ? (
-              <PixelText text={counts} className="text-text" />
+              <PixelText text={tr(counts)} className="text-text" />
             ) : (
               <span className="text-status-error">Loaded nothing</span>
             )}

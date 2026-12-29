@@ -152,7 +152,9 @@ function SearchBody({
             title="Search every Directory"
             className="flex items-center gap-6 max-w-full py-1 px-6 bg-active-bg border-2 border-accent rounded-none cursor-pointer text-2xs text-text"
           >
-            <span className="min-w-0 truncate">{directory.directoryName}</span>
+            <span translate="no" className="min-w-0 truncate">
+              {directory.directoryName}
+            </span>
             <PixelIcon name="close" scale={1} />
           </button>
         </span>

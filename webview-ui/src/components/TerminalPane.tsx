@@ -11,6 +11,7 @@ import {
   TERMINAL_SCROLLBACK_LINES,
   TERMINAL_THEME,
 } from '../constants.js';
+import { tr } from '../i18n-ko/translate.js';
 import { isLoopbackHostname } from '../loopbackHostname.js';
 import { readClipboardText } from '../terminal/clipboard.js';
 import { attachClipboardInput } from '../terminal/clipboardInput.js';
@@ -128,7 +129,8 @@ export function TerminalPane({
         scheduleFit();
       },
       onExit: (exitCode) => {
-        term.write(`\r\n\x1b[90m[process exited with code ${String(exitCode)}]\x1b[0m\r\n`);
+        const ended = tr(`[process exited with code ${String(exitCode)}]`);
+        term.write(`\r\n\x1b[90m${ended}\x1b[0m\r\n`);
       },
       onStatusChange: (status) => statusRef.current?.(agentId, status),
     });

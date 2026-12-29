@@ -1,0 +1,42 @@
+# Pixel Agents 한국어판
+
+[pixel-agents](https://github.com/pixel-agents-hq/pixel-agents) v1.7.0의 화면 문구를 한국어로 바꾼 포크입니다. 기능은 원본과 같습니다.
+
+## 설치와 실행 (Windows, Node.js 20 이상, Git)
+
+실행 중인 원래 `pixel-agents`를 먼저 끈 뒤 PowerShell에서 실행합니다.
+
+```powershell
+git clone https://github.com/gandol2/pixel-agents-ko
+cd pixel-agents-ko
+npm ci
+npm run build
+node dist/cli.js
+```
+
+다음부터는 이 폴더에서 `node dist/cli.js`만 실행하면 됩니다.
+
+- 영어로 보기: 주소 끝에 `lang=en`을 붙입니다(주소에 이미 `?`가 있으면 `&lang=en`). 한국어로 돌아올 때는 `lang=ko`입니다. 선택은 브라우저에 저장됩니다.
+- 새 버전 받기: `git pull` 후 `npm ci`와 `npm run build`를 다시 실행합니다.
+
+## 번역 방식
+
+- 컴포넌트를 고치지 않고, 화면에 나오는 글자를 영어 원문을 키로 하는 사전에서 바꿉니다. 원본 업데이트를 병합할 때 충돌이 적습니다.
+- 사전: `webview-ui/src/i18n-ko/messages/*.ts`, 원리: `webview-ui/src/i18n-ko/translate.ts`, 용어: [glossary.md](glossary.md)
+- 사전에 없는 문구는 영어로 표시됩니다.
+- 새 소식(변경 내역), 음악 제목, 터미널 안의 글, AI가 읽는 지침은 번역하지 않습니다.
+- 사용자가 지은 이름이 화면 문구와 똑같으면(예: 폴더 이름이 `Settings`) 그 이름도 한국어로 보일 수 있습니다.
+
+## 원본 새 버전 반영
+
+```powershell
+git remote add upstream https://github.com/pixel-agents-hq/pixel-agents   # 처음 한 번
+git fetch upstream --tags
+git merge v1.8.0                # 반영할 버전
+npm ci
+node scripts/ko/check.mjs       # 새로 생긴 영어 문구와 빠진 번역을 보여 줌 (Node.js 22.18 이상)
+```
+
+## 라이선스
+
+Pixel Agents는 MIT, 한글 글꼴 [Galmuri](https://github.com/quiple/galmuri)는 SIL OFL 1.1(`webview-ui/public/fonts/Galmuri-LICENSE.txt`)입니다.

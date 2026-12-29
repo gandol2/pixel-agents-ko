@@ -166,6 +166,7 @@ export function WorktreeList({
                   <PixelIcon name="worktree" scale={1} />
                 </span>
                 <span
+                  translate="no"
                   className="min-w-0 text-sm overflow-hidden text-ellipsis whitespace-nowrap"
                   title={worktree.branch}
                 >

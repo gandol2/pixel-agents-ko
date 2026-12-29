@@ -329,7 +329,7 @@ function DirectoryRow({
               host
             </span>
           )}
-          <span className="overflow-hidden text-ellipsis" title={directory.path}>
+          <span translate="no" className="overflow-hidden text-ellipsis" title={directory.path}>
             {directory.name}
           </span>
         </span>

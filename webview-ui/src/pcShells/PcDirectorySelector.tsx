@@ -86,7 +86,7 @@ export function PcDirectorySelector({
           data-testid="pc-directory-option"
           onClick={() => onChoose(choice.uid, name)}
         >
-          {name}
+          <span translate="no">{name}</span>
         </Button>
       ))}
     </div>

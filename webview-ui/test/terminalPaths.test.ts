@@ -14,6 +14,7 @@ import { describe, expect, it } from 'vitest';
 
 import { TERMINAL_PATHS_PER_REQUEST_MAX } from '../../core/src/constants.js';
 import { TERMINAL_PATH_CHECK_TTL_MS } from '../src/constants.js';
+import { tr } from '../src/i18n-ko/translate.js';
 import { terminalPathLinkProvider } from '../src/terminal/pathLinks.js';
 import type { TerminalBufferLike } from '../src/terminal/terminalLinks.js';
 import {
@@ -258,7 +259,7 @@ describe('terminalPathLinkProvider', () => {
     expect(t.revealed).toEqual(['src/a.ts']);
     link.hover?.({} as MouseEvent, link.text);
     link.leave?.({} as MouseEvent, link.text);
-    expect(t.titles).toEqual(['Show in Finder', null]);
+    expect(t.titles).toEqual([tr('Show in Finder'), null]);
   });
 
   it('answers at once, with nothing, for a row with no path on it', () => {

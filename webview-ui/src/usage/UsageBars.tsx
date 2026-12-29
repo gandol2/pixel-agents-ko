@@ -9,6 +9,7 @@ import {
   USAGE_BAR_WIDTH_PX,
   USAGE_BARS_LEFT_PX,
 } from '../constants.js';
+import { tr } from '../i18n-ko/translate.js';
 import { PixelHeart } from './PixelHeart.js';
 import {
   barWindow,
@@ -62,7 +63,7 @@ function useNow(intervalMs: number): number {
 /** A bar's name and when it resets: "Weekly · resets in 3d 11h". */
 function ResetLabel({ id, view }: { id: BarId; view: UsageBarView }) {
   return (
-    <PixelText text={`${BAR_NAME[id]} · ${view.reset}`} shadow className="text-2xs text-text" />
+    <PixelText text={tr(`${BAR_NAME[id]} · ${view.reset}`)} shadow className="text-2xs text-text" />
   );
 }
 

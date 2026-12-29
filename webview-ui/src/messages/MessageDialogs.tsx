@@ -70,14 +70,16 @@ function MessageDialogBox({ dialog }: { dialog: MessageDialog }) {
         <Speaker who={dialog.from} />
       </div>
       {/* Whom to, as a mention opening the words (whole at once; the words type). */}
-      <p className="message-dialog-text m-0" aria-hidden>
+      <p translate="no" className="message-dialog-text m-0" aria-hidden>
         {dialog.to.map((t) => (
           <span key={t.id} className="message-dialog-mention" data-agent-id={t.id}>
             @{t.name}{' '}
           </span>
         ))}
         {dialog.text.slice(0, letters)}
-        <span className="invisible">{dialog.text.slice(letters)}</span>
+        <span translate="no" className="invisible">
+          {dialog.text.slice(letters)}
+        </span>
       </p>
     </div>
   );

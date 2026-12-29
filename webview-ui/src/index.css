@@ -10,6 +10,18 @@
   src: url('/fonts/FSPixelSansUnicode-Regular.woff2') format('woff2');
 }
 
+/* Korean: the pixel font has no Hangul. */
+@font-face {
+  font-family: 'Galmuri11';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/Galmuri11.woff2') format('woff2');
+  /* Exactly two Latin letters wide, and the font's own 12px at --text-2xs. */
+  size-adjust: 75%;
+  unicode-range: U+1100-11FF, U+3000-303F, U+3130-318F, U+AC00-D7A3;
+}
+
 :root {
   /* Core palette */
   --color-bg: #1e1e2e;
@@ -85,7 +97,7 @@
   /* 1px base so Tailwind spacing maps directly to pixels (pixel-art project) */
   --spacing: 1px;
 
-  --font-pixel: 'FS Pixel Sans', sans-serif;
+  --font-pixel: 'FS Pixel Sans', 'Galmuri11', sans-serif;
 
   /* Text sizes (pixel-art scale, base = 22px) */
   --text-*: initial;

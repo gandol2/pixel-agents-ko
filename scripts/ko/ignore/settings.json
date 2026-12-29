@@ -1,0 +1,16 @@
+[
+  "Enter",
+  "Escape",
+  "Pixel Agents",
+  "Pixel Office MCP",
+  "Discord",
+  "Scout",
+  "crispEdges",
+  "palette",
+  "(min-width: {0}px)",
+  "{0} bg-btn-bg border-transparent hover:bg-btn-hover",
+  "{0} bg-active-bg border-accent",
+  "{0} bg-btn-bg border-transparent cursor-default opacity-[var(--btn-disabled-opacity)]",
+  "{0} bg-accent! hover:bg-accent-bright! border-accent hover:border-accent-bright",
+  "{0} bg-transparent text-text-muted border-transparent hover:text-text"
+]

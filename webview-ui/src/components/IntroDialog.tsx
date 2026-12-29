@@ -29,6 +29,7 @@ import {
   INTRO_SPEAKER_MUG_ZOOM,
 } from '../constants.js';
 import type { ConsentChoice } from '../hooks/introTourState.js';
+import { isKorean, KOREAN_LETTER_BUDGET, tr } from '../i18n-ko/translate.js';
 import type { OfficeState } from '../office/engine/officeState.js';
 import { useCliSignIn } from '../signIn/useCliSignIn.js';
 import { TutorialAsk } from '../tutorial/TutorialAsk.js';
@@ -434,7 +435,10 @@ export function IntroDialog({
     0,
     Math.min(INTRO_DIALOG_MAX_WIDTH_PX, officeWidth - 2 * INTRO_DIALOG_EDGE_MARGIN_PX),
   );
-  const messages = dialogMessages(lines, dialogLetterBudget(boxWidth));
+  const messages = dialogMessages(
+    lines.map(tr),
+    Math.floor(dialogLetterBudget(boxWidth) * (isKorean ? KOREAN_LETTER_BUDGET : 1)),
+  );
   const last = Math.max(0, messages.length - 1);
 
   // Which message is up. A step's lines (or the step) changing starts over at

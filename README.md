@@ -1,3 +1,5 @@
+> **한국어판**: 설치와 실행 방법은 [docs/ko/README.md](docs/ko/README.md)를 보세요.
+
 <h1 align="center">
   <a href="https://github.com/pixel-agents-hq/pixel-agents/discussions">
     <img src="webview-ui/public/banner.png" alt="Pixel Agents" width="728">

@@ -53,6 +53,7 @@ export function PcShellCard({
       >
         <span
           data-testid="pc-shell-card-name"
+          translate="no"
           className="shrink-0 bg-bg text-text text-2xs leading-none px-1 truncate text-center pointer-events-none"
         >
           {name}

@@ -1013,7 +1013,7 @@ function AreaCard({
                 setAddFolderOpen(false);
               }}
             >
-              {f.name}
+              <span translate="no">{f.name}</span>
             </DropdownItem>
           ))}
         </Dropdown>

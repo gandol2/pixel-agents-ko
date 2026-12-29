@@ -1,5 +1,6 @@
 import type { ILink, ILinkProvider } from '@xterm/xterm';
 
+import { tr } from '../i18n-ko/translate.js';
 import type { TerminalBufferLike } from './terminalLinks.js';
 import {
   existingPathsOf,
@@ -97,7 +98,7 @@ export function terminalPathLinkProvider(
             },
             text: p.path,
             activate: (_event, text) => host.reveal(text),
-            hover: () => term.element?.setAttribute('title', title),
+            hover: () => term.element?.setAttribute('title', tr(title)),
             leave: () => term.element?.removeAttribute('title'),
           }));
         callback(links.length > 0 ? links : undefined);

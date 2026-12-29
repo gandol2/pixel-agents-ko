@@ -95,6 +95,7 @@ export function AgentLabel({
               // `<directory> · <name> · <icon> <branch>`, each part when it has one.
               <span
                 data-testid="agent-overlay-origin"
+                translate="no"
                 className="leading-none overflow-hidden text-ellipsis block"
                 style={{ fontSize: font.origin }}
               >

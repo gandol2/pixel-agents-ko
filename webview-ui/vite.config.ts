@@ -111,7 +111,9 @@ function browserMockAssetsPlugin(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [tailwindcss(), react(), browserMockAssetsPlugin()],
+  // Every DOM text goes through the Korean JSX runtime (src/i18n-ko/).
+  plugins: [tailwindcss(), react({ jsxImportSource: '@i18n-ko' }), browserMockAssetsPlugin()],
+  resolve: { alias: { '@i18n-ko': path.resolve(__dirname, 'src/i18n-ko') } },
   server: {
     // Dev-only: allow reaching `vite --host` from another device on a
     // Tailscale network (Vite rejects non-localhost Host headers by default).

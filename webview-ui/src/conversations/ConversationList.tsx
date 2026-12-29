@@ -305,7 +305,7 @@ function DirectorySection({
           expanded ? 'bg-btn-bg border-border' : 'bg-transparent border-transparent hover:bg-btn-bg'
         } ${empty ? 'text-text-muted' : 'text-text'}`}
       >
-        <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
+        <span translate="no" className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
           {directory.name}
         </span>
         <span
@@ -461,11 +461,16 @@ export function ConversationRow({ conversation, where, onPress, statusFor, now, 
       {/* leading-none: the pixel font's line height opens a wide gap
           between the title and its Directory. */}
       <span className="flex-1 min-w-0 flex flex-col leading-none">
-        <span className="text-sm overflow-hidden text-ellipsis whitespace-nowrap">{title}</span>
+        <span translate="no" className="text-sm overflow-hidden text-ellipsis whitespace-nowrap">
+          {title}
+        </span>
         {(where || worktree) && (
           <span className="-mt-1 flex items-center gap-4 min-w-0 text-2xs text-text-muted">
             {where && (
-              <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
+              <span
+                translate="no"
+                className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap"
+              >
                 {where}
               </span>
             )}
@@ -478,7 +483,7 @@ export function ConversationRow({ conversation, where, onPress, statusFor, now, 
                 <span className="shrink-0 flex">
                   <PixelIcon name="worktree" scale={1} />
                 </span>
-                <span className="overflow-hidden text-ellipsis whitespace-nowrap">
+                <span translate="no" className="overflow-hidden text-ellipsis whitespace-nowrap">
                   {worktree.branch}
                 </span>
               </span>

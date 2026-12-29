@@ -274,7 +274,7 @@ function BranchRow({
           : 'bg-transparent text-text-muted hover:text-text hover:bg-btn-bg'
       }`}
     >
-      <span className="flex-1 min-w-0 truncate" title={label}>
+      <span translate="no" className="flex-1 min-w-0 truncate" title={label}>
         {label}
       </span>
       {note && <span className="shrink-0 text-2xs text-text-muted">{note}</span>}

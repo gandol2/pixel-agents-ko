@@ -229,7 +229,7 @@ export function PhoneDock() {
               }}
             >
               <SpriteCanvas sheet={renderer.sheet(p)} view={FRONT} scale={1.5} dpr={dpr} />
-              <span>{p.name || `char_${i}`}</span>
+              <span translate="no">{p.name || `char_${i}`}</span>
             </button>
           ))}
         </div>

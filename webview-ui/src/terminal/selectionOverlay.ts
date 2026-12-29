@@ -1,4 +1,5 @@
 import { TERMINAL_SEL_HANDLE_KNOB_PX, TERMINAL_SEL_HANDLE_WIDTH_PX } from '../constants.js';
+import { tr } from '../i18n-ko/translate.js';
 import type { TerminalCopyMode } from './flowCopy.js';
 import type { CellGrid, CellPos, CellRange, HandleEnd, PixelPos } from './selectionMath.js';
 import { cellRange, copyPillPosition, handlePositions } from './selectionMath.js';
@@ -90,7 +91,7 @@ export function createSelectionOverlay(
     pill.className = 'terminal-copy-pill';
     for (const [label, run] of actions) {
       const button = document.createElement('button');
-      button.textContent = label;
+      button.textContent = tr(label);
       // A press must not take focus from the terminal: that would drop the
       // software keyboard the user is typing with.
       button.addEventListener('mousedown', (e) => e.preventDefault());

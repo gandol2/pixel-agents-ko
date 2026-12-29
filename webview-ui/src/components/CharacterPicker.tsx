@@ -303,7 +303,10 @@ function CharacterCard({ index, profile, renderer, dpr, onPick, onEdit }: Charac
           scale={CHARACTER_PICKER_SPRITE_SCALE}
           dpr={dpr}
         />
-        <span className="max-w-[7ch] overflow-hidden text-ellipsis whitespace-nowrap text-sm text-text-muted">
+        <span
+          translate="no"
+          className="max-w-[7ch] overflow-hidden text-ellipsis whitespace-nowrap text-sm text-text-muted"
+        >
           {label}
         </span>
       </button>

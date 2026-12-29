@@ -202,7 +202,7 @@ export function TutorialPanel({ run, onSkip, onQuit, rightInset, top }: Tutorial
                       <p className="m-0 mb-4 text-xs">{quest?.goal}</p>
                       <div className="flex justify-end">
                         <Button variant="ghost" size="sm" onClick={() => onSkip(id)}>
-                          Skip
+                          Skip Quest
                         </Button>
                       </div>
                     </div>

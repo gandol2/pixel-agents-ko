@@ -370,7 +370,8 @@ export function ColorPanel({ picker }: { picker: ColorPicker }) {
           label="Colour on"
           options={EYE_ROWS.map((rows) => ({
             id: rows,
-            label: rows[0].toUpperCase() + rows.slice(1),
+            // Not "Top": that word is the clothes' (상의) in the translations.
+            label: rows === 'both' ? 'Both' : `${rows[0].toUpperCase()}${rows.slice(1)} pixel`,
             title: `Colour the ${rows === 'both' ? 'whole eye' : `${rows} pixel of each eye`} in every frame`,
             pressed: (profile.eyeRows ?? DEFAULT_EYE_ROWS) === rows,
             onClick: () =>

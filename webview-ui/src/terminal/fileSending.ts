@@ -1,5 +1,6 @@
 import { TERMINAL_UPLOAD_MAX_BYTES } from '../../../core/src/constants.js';
 import { TERMINAL_FILE_STATUS_MS } from '../constants.js';
+import { tr } from '../i18n-ko/translate.js';
 import { isLoopbackHostname } from '../loopbackHostname.js';
 import { serverToken } from '../transport/serverToken.js';
 import {
@@ -209,7 +210,7 @@ export function attachFileSending(
       status.setAttribute('role', 'status');
       host.appendChild(status);
     }
-    status.textContent = text;
+    status.textContent = tr(text);
     status.dataset.kind = kind;
     // A failure stays long enough to read; progress stays until replaced.
     if (kind === 'error') statusTimer = setTimeout(hideStatus, TERMINAL_FILE_STATUS_MS);
@@ -251,7 +252,7 @@ export function attachFileSending(
     if (dropTarget) return;
     dropTarget = document.createElement('div');
     dropTarget.className = 'terminal-drop-target';
-    dropTarget.textContent = 'Drop to send to this agent';
+    dropTarget.textContent = tr('Drop to send to this agent');
     host.appendChild(dropTarget);
   };
   const hideDropTarget = () => {

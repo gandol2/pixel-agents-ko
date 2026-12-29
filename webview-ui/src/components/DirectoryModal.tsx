@@ -175,7 +175,9 @@ export function DirectoryModal({
       >
         {hostRow ? (
           <div data-testid="directory-host-row" className="flex flex-col gap-2">
-            <span className="text-sm text-text">{editing.name}</span>
+            <span translate="no" className="text-sm text-text">
+              {editing.name}
+            </span>
             <span className="text-xs text-text-muted break-all">{editing.path}</span>
           </div>
         ) : (
@@ -241,7 +243,7 @@ export function DirectoryModal({
                             : 'bg-transparent border-border text-text-muted hover:text-text'
                         }`}
                       >
-                        {label}
+                        <span translate="no">{label}</span>
                       </button>
                     );
                   })}

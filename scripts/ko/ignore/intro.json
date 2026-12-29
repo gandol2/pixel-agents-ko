@@ -1,0 +1,16 @@
+[
+  "Enter",
+  "Escape",
+  "Pixel Office MCP",
+  "Byte",
+  "(prefers-reduced-motion: reduce)",
+  "{0}, button, a",
+  "claude.com/claude-code",
+  "Nova",
+  "Echo",
+  "Counts when an office saves the cast with a character that was not there before. There is no Characters button: the arrow beside the + button opens the roster, and its + New (or a card's pencil) opens the Characters view: the roster on the left, the wardrobe tabs, colours, the pixel editor; nothing is kept until Save. Follow-up: a Directory can wear it by default (its default characters, in the Directory's pencil), and the arrow beside + launches one agent as any character.",
+  "Counts when a Directory that was not there before is saved. A Directory is a folder agents launch into; the + drawer lists them and each row launches an agent there. Follow-ups: give it an Area (its pencil, Area) so its agents sit together there — the default office has two, Studio (the room with desks) and Lounge — and default characters its agents wear.",
+  "Counts when any agent other than you joins the office, in any Directory. Then point out what they see: its character at a desk, its card, its terminal (a real Claude Code session in that folder they can use), its status as it works, and that the card's × closes it. Follow-up: the recent conversations panel (the button above the zoom buttons; on a phone, the menu at the top-left) lists each Directory's past sessions; pressing one resumes it (claude --resume) wearing its old character, back at its old seat when free.",
+  "Counts when an office saves a layout that differs from the one before. Your own layout edits never count: edit the layout for this one only when the user asks you to, then skip it for them. The editor has floor, walls, furniture, Areas, undo and Save. Follow-up: agents the office launches, you included, can change the layout for them through the Pixel Office MCP when asked.",
+  "No tutorial quest \"{0}\""
+]

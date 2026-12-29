@@ -2,6 +2,7 @@ import { type DragEvent, type ReactNode, useRef, useState } from 'react';
 
 import { Button } from '../../components/ui/Button.js';
 import { PixelText } from '../../components/ui/PixelText.js';
+import { tr } from '../../i18n-ko/translate.js';
 import { ActionRow, ConfirmLine, SettingRow } from '../rows.js';
 import { filesOfDrop, filesOfInput } from './importSending.js';
 import {
@@ -114,7 +115,7 @@ function ImportStatus({ state, importer }: { state: ImportState; importer: Impor
     case 'sending':
       return (
         <p role="status" data-testid="external-asset-import-progress" className="m-0 text-sm">
-          <PixelText text={`Sending ${String(Math.round(state.share * 100))}%`} />
+          <PixelText text={tr(`Sending ${String(Math.round(state.share * 100))}%`)} />
         </p>
       );
     case 'imported':
