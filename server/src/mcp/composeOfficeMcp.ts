@@ -16,7 +16,7 @@ import type { ServerMessage } from '../../../core/src/messages.js';
 import { characterRenderer } from '../characterArt.js';
 import { commitCharacterProfiles } from '../characterProfilesPersistence.js';
 import { getCharacterProfiles, getWardrobeItems } from '../characterProfilesStore.js';
-import { getOfficeMcpConsent, readConfig } from '../configPersistence.js';
+import { getOfficeMcpAgentAccess, getOfficeMcpConsent, readConfig } from '../configPersistence.js';
 import {
   setDirectoryCharacters,
   userDirectoryDefaults,
@@ -44,7 +44,7 @@ import { type AgentMcpAccess, OfficeMcp } from './officeMcp.js';
 import { handleOfficeMcpMessage } from './officeMcpMessages.js';
 import type { AgentLaunch, AgentLaunchOutcome, OfficeOperations } from './officeOperations.js';
 import { createPcShellOps, type McpPcShells } from './pcShellOps.js';
-import { SECRETARY_CALLER, SECRETARY_NAME } from './secretary.js';
+import { type CallerAccess, outsideCaller, SECRETARY_CALLER, TEAM_CALLER } from './secretary.js';
 import type { OfficeTool } from './tool.js';
 import { createVisitOps } from './visitsOps.js';
 
@@ -124,9 +124,23 @@ export function composeOfficeMcp(surface: OfficeMcpSurface): OfficeMcpFeature {
   const { store } = facts;
 
   const agentName = (id: number): string => {
-    if (id === SECRETARY_CALLER) return SECRETARY_NAME;
+    const outside = outsideCaller(id);
+    if (outside) return outside.name;
     const agent = store.get(id);
     return (agent && agentLabel(agent)) ?? `agent ${id}`;
+  };
+
+  /** The tutorial's Guides: the user started one, and it shows them every part of the office. */
+  const guides = new Set<number>();
+  const forgetGuide = (id: number): void => void guides.delete(id);
+  store.on('agentRemoved', forgetGuide);
+
+  /** What a caller may do (secretary.ts): everything is the secretary's alone,
+   *  unless the user's config gives the office's agents full access too. */
+  const accessOf = (caller: number): CallerAccess => {
+    if (caller === SECRETARY_CALLER) return 'full';
+    if (caller === TEAM_CALLER) return 'team';
+    return guides.has(caller) ? 'full' : getOfficeMcpAgentAccess();
   };
 
   const layoutEdits = createLayoutEdits({
@@ -215,8 +229,14 @@ export function composeOfficeMcp(surface: OfficeMcpSurface): OfficeMcpFeature {
     },
     mcpGranted: () => getOfficeMcpConsent() === 'granted',
     mcp: {
-      configFor: (agentId) => officeMcp.configFor(agentId),
-      revoke: (agentId) => officeMcp.revoke(agentId),
+      configFor: (agentId) => {
+        guides.add(agentId);
+        return officeMcp.configFor(agentId);
+      },
+      revoke: (agentId) => {
+        guides.delete(agentId);
+        officeMcp.revoke(agentId);
+      },
     },
     // Never pre-approved for a tool the user switched off.
     preapprovedTools: () => officeMcp.toolsOn(TUTORIAL_PREAPPROVED_TOOLS),
@@ -247,6 +267,7 @@ export function composeOfficeMcp(surface: OfficeMcpSurface): OfficeMcpFeature {
       terminals,
       surface.deliveryGuard,
       sessionRoutes(store, facts.provider),
+      (from) => accessOf(from) === 'full',
     ),
     visits,
     characters: createCharacterOps(facts, userDirectoryDefaults, characterEdits),
@@ -257,7 +278,12 @@ export function composeOfficeMcp(surface: OfficeMcpSurface): OfficeMcpFeature {
     ...(closing ? { close: closing } : {}),
     ...(surface.pcShells ? { shells: createPcShellOps(surface.pcShells) } : {}),
   };
-  const officeMcp = new OfficeMcp({ office, provider: facts.provider, tools: surface.tools });
+  const officeMcp = new OfficeMcp({
+    office,
+    provider: facts.provider,
+    accessOf,
+    tools: surface.tools,
+  });
   // Tokens die with their agents.
   officeMcp.attach(store);
 
@@ -327,6 +353,7 @@ export function composeOfficeMcp(surface: OfficeMcpSurface): OfficeMcpFeature {
     },
 
     dispose() {
+      store.off('agentRemoved', forgetGuide);
       // Every agent's token dies with the server (and its config files go).
       officeMcp.dispose();
       tutorial.dispose();

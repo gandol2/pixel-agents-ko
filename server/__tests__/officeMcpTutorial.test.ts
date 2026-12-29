@@ -63,6 +63,8 @@ describe('the tutorial (composed server, the Guide in a PTY)', () => {
     assets: () => ({ floorPatterns: 7, wallSets: 9, carpets: 0, pets: [] }),
     launch: true,
     tutorial: true,
+    // As the product has it: the Guide alone among the office's agents has every tool.
+    agentAccess: 'team',
   });
 
   const statuses = (from = 0): Json[] =>
@@ -86,6 +88,16 @@ describe('the tutorial (composed server, the Guide in a PTY)', () => {
     const client = await h.connectAs({ id, line, sessionId: start.sessionId, args: '' });
     return { id, start, client };
   }
+
+  it('gives the Guide every tool, and another agent of the office only the team ones', async () => {
+    const { client } = await startGuide();
+    const names = async (c: typeof client) => (await c.listTools()).tools.map((t) => t.name);
+    expect(await names(client)).toEqual(
+      expect.arrayContaining(['edit_characters', 'edit_directories', 'type_in_pc_shell']),
+    );
+    const { client: other } = await h.launchAgent();
+    expect(await names(other)).not.toContain('edit_characters');
+  });
 
   it('is offered only once the Pixel Office MCP is granted, with a disclosure naming the session and its Directory', async () => {
     const first = statuses()[0];

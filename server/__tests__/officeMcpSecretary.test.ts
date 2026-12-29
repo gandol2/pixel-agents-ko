@@ -1,44 +1,171 @@
-/** The secretary (server/src/mcp/secretary.ts): its key file opens /mcp for a
- *  caller that is no agent, with its own tools and nothing that answers a prompt. */
+/** Who may do what over /mcp (server/src/mcp/secretary.ts): the secretary's key
+ *  opens every tool, a team member's and an office agent's only some of them. */
 
+import type { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 import { describe, expect, it } from 'vitest';
 
-import { SECRETARY_TOOLS } from '../src/mcp/secretary.js';
+import { TEAM_TOOLS } from '../src/mcp/secretary.js';
+import { OFFICE_TOOLS } from '../src/mcp/tools/index.js';
 import { useStandaloneOffice, waitFor } from './helpers/officeMcpHarness.js';
+import { removeTempDir } from './helpers/removeTempDir.js';
 
 const KEY = 'k'.repeat(64);
+const TEAM_KEY = 't'.repeat(64);
 
-describe('the secretary (composed server, mock-claude in a PTY)', () => {
+describe('callers of the Pixel Office MCP (composed server, mock-claude in a PTY)', () => {
   const h = useStandaloneOffice({
     name: 'pxl-office-secretary',
     env: { PIXEL_AGENTS_MOCK_STDIN: '1' },
     launch: true,
     close: true,
     grant: true,
+    agentAccess: 'team',
   });
-  const keyFile = () => path.join(h.home, '.pixel-agents', 'secretary.json');
-  const connect = () => fs.writeFileSync(keyFile(), JSON.stringify({ url: '', token: KEY }));
+  const keyFile = (name = 'secretary') => path.join(h.home, '.pixel-agents', `${name}.json`);
+  const connect = () => {
+    fs.writeFileSync(keyFile(), JSON.stringify({ url: '', token: KEY }));
+    fs.writeFileSync(keyFile('team'), JSON.stringify({ url: '', token: TEAM_KEY }));
+  };
+  const toolNames = async (client: Client) =>
+    (await client.listTools()).tools.map((t) => t.name).sort();
 
   it('is refused without its key file, with a wrong key, and once disconnected', async () => {
     await expect(h.mcpClient(KEY)).rejects.toThrow(/Unknown or revoked/);
     connect();
     await expect(h.mcpClient('x'.repeat(64))).rejects.toThrow(/Unknown or revoked/);
-    const client = await h.mcpClient(KEY);
-    fs.rmSync(keyFile());
-    await expect(client.listTools()).rejects.toThrow(/Unknown or revoked/);
+    for (const [key, name] of [
+      [KEY, 'secretary'],
+      [TEAM_KEY, 'team'],
+    ]) {
+      const client = await h.mcpClient(key);
+      fs.rmSync(keyFile(name));
+      await expect(client.listTools()).rejects.toThrow(/Unknown or revoked/);
+    }
   });
 
-  it('is offered its own tools only: no PC shells, no Directory or Character edits', async () => {
+  it('gives the secretary every tool, and the others the team ones', async () => {
     connect();
-    const { tools } = await (await h.mcpClient(KEY)).listTools();
-    const names = tools.map((t) => t.name);
-    expect(names).toEqual(expect.arrayContaining(['launch_agent', 'send_message', 'edit_layout']));
-    expect(names.filter((name) => !SECRETARY_TOOLS.has(name))).toEqual([]);
+    expect(await toolNames(await h.mcpClient(KEY))).toEqual(OFFICE_TOOLS.map((t) => t.name).sort());
+    expect(await toolNames(await h.mcpClient(TEAM_KEY))).toEqual([...TEAM_TOOLS].sort());
+    const { client } = await h.launchAgent();
+    expect(await toolNames(client)).toEqual([...TEAM_TOOLS, 'tutorial', 'visit'].sort());
   });
 
-  it('launches a named agent, messages it only while no prompt is open, and closes it', async () => {
+  it('takes a key that is in both files for the team one', async () => {
+    connect();
+    fs.copyFileSync(keyFile(), keyFile('team'));
+    expect(await toolNames(await h.mcpClient(KEY))).toEqual([...TEAM_TOOLS].sort());
+  });
+
+  it('refuses a management tool to a team member and an office agent, naming whose it is', async () => {
+    connect();
+    const { client: agent } = await h.launchAgent();
+    for (const client of [await h.mcpClient(TEAM_KEY), agent]) {
+      for (const name of ['edit_directories', 'edit_characters', 'type_in_pc_shell']) {
+        const refused = await h.callJson(client, name, {});
+        expect(refused.error).toMatch(
+          new RegExp(`${name} is only for the user and their assistant`),
+        );
+      }
+    }
+  });
+
+  it("follows the user's config: office agents at full, team members still not", async () => {
+    connect();
+    const { client } = await h.launchAgent();
+    const file = keyFile('config');
+    const config = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, unknown>;
+    fs.writeFileSync(file, JSON.stringify({ ...config, officeMcpAgentAccess: 'full' }));
+    expect(await toolNames(client)).toContain('edit_directories');
+    expect(await toolNames(await h.mcpClient(TEAM_KEY))).not.toContain('edit_directories');
+  });
+
+  it('lets the secretary add and remove Directories and Characters', async () => {
+    connect();
+    const client = await h.mcpClient(KEY);
+    const folder = path.join(h.home, 'tori');
+    fs.mkdirSync(folder);
+    expect(
+      await h.callJson(client, 'edit_directories', {
+        ops: [{ op: 'add', path: folder, name: 'Tori' }],
+      }),
+    ).toMatchObject({ applied: 1, directories: [{ name: 'Tori' }] });
+    expect(
+      await h.callJson(client, 'edit_directories', { ops: [{ op: 'remove', directory: 'Tori' }] }),
+    ).toMatchObject({ applied: 1, removed: [{ name: 'Tori' }] });
+
+    expect(
+      await h.callJson(client, 'edit_characters', {
+        ops: [{ op: 'create_character', name: 'Bom' }],
+      }),
+    ).toMatchObject({ created: [{ name: 'Bom' }] });
+    expect(await h.callJson(client, 'undo_character_edit')).toMatchObject({
+      undone: true,
+      agent_name: '비서',
+    });
+  });
+
+  it('works in every folder: the secretary launches into, messages and closes one not registered', async () => {
+    connect();
+    const client = await h.mcpClient(KEY);
+    const elsewhere = fs.mkdtempSync(path.join(os.tmpdir(), 'pxl-elsewhere-'));
+    try {
+      const made = await h.callJson(client, 'launch_agent', { directory: elsewhere });
+      const id = made.agent_id as number;
+      const inOffice = (await h.launchAgent()).id;
+      expect((await h.listAgents(client)).map((a) => a.id)).toEqual(
+        expect.arrayContaining([id, inOffice]),
+      );
+      expect(await h.sendMessage(client, { to: [id, inOffice], text: 'hi' })).toEqual([
+        { agent_id: id, delivered: true },
+        { agent_id: inOffice, delivered: true },
+      ]);
+      expect(await h.callJson(client, 'close_agent', { agent_id: id })).toMatchObject({
+        closed: true,
+      });
+      await waitFor(() => !h.store.has(id), 'the agent to leave');
+      // Windows holds the folder until its terminal's process is gone.
+      await waitFor(() => {
+        try {
+          fs.renameSync(elsewhere, `${elsewhere}x`);
+          fs.renameSync(`${elsewhere}x`, elsewhere);
+          return true;
+        } catch {
+          return false;
+        }
+      }, 'the folder to be free');
+    } finally {
+      removeTempDir(elsewhere);
+    }
+  });
+
+  it('only the secretary answers an open prompt', async () => {
+    connect();
+    const secretary = await h.mcpClient(KEY);
+    const { client: agent } = await h.launchAgent();
+    const { id } = await h.launchAgent();
+    h.store.get(id)!.permissionSent = true;
+    for (const client of [await h.mcpClient(TEAM_KEY), agent]) {
+      const [keys] = await h.sendMessage(client, { to: [id], keys: ['enter'] });
+      expect(keys).toMatchObject({
+        delivered: false,
+        reason: expect.stringMatching(/cannot press/),
+      });
+      const [text] = await h.sendMessage(client, { to: [id], text: 'yes' });
+      expect(text).toMatchObject({
+        delivered: false,
+        reason: expect.stringMatching(/waiting for/),
+      });
+    }
+    expect(await h.sendMessage(secretary, { to: [id], keys: ['enter'] })).toEqual([
+      { agent_id: id, delivered: true },
+    ]);
+  });
+
+  it('launches a named agent, renames, messages and closes it as the secretary', async () => {
     connect();
     const client = await h.mcpClient(KEY);
     const made = await h.callJson(client, 'launch_agent', {
@@ -70,13 +197,6 @@ describe('the secretary (composed server, mock-claude in a PTY)', () => {
     expect(await h.sendMessage(client, { to: [id], text: 'hi' })).toEqual([
       { agent_id: id, delivered: true },
     ]);
-    const [keys] = await h.sendMessage(client, { to: [id], keys: ['enter'] });
-    expect(keys).toMatchObject({ delivered: false, reason: expect.stringMatching(/cannot press/) });
-
-    h.store.get(id)!.permissionSent = true;
-    const [open] = await h.sendMessage(client, { to: [id], text: 'yes' });
-    expect(open).toMatchObject({ delivered: false, reason: expect.stringMatching(/waiting for/) });
-
     expect(await h.callJson(client, 'close_agent', { agent_id: id })).toMatchObject({
       closed: true,
     });

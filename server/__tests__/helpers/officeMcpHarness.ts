@@ -215,12 +215,22 @@ function agentSide(ctx: () => AgentSideContext): AgentSide {
 
 // ── Temp HOME, workspace, env ───────────────────────────────
 
+/** The office's agents get every tool (config.json `officeMcpAgentAccess`), so a
+ *  suite about a tool can call it as an agent. */
+function giveAgentsFullAccess(home: string): void {
+  const file = path.join(home, '.pixel-agents', 'config.json');
+  const config = fs.existsSync(file) ? (JSON.parse(fs.readFileSync(file, 'utf8')) as Message) : {};
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify({ ...config, officeMcpAgentAccess: 'full' }));
+}
+
 /** A fresh HOME and a workspace named `proj` (a launch into it is an agent of
  *  the Directory `proj`); `env` set on top, everything restored after. */
 function useTempHome(
   name: string,
   env: Record<string, string>,
   prepare: (dirs: { home: string; workspace: string }) => void,
+  agentAccess: 'full' | 'team' = 'full',
 ): { home: () => string; workspace: () => string } {
   let home = '';
   let workspace = '';
@@ -239,6 +249,7 @@ function useTempHome(
     );
     fs.mkdirSync(workspace);
     prepare({ home, workspace });
+    if (agentAccess === 'full') giveAgentsFullAccess(home);
   });
   afterEach(() => {
     for (const [key, value] of Object.entries(saved)) {
@@ -276,6 +287,9 @@ export interface StandaloneOfficeOptions {
   holdWorktrees?: boolean;
   /** The MCP's tool table (default: every tool). */
   tools?: readonly OfficeTool[];
+  /** What the office's agents may do over the MCP: 'team' is the product's
+   *  default (mcp/secretary.ts); a suite gets 'full' unless it is about that. */
+  agentAccess?: 'full' | 'team';
   /** Hook events posted to the server reach the runtime. */
   forwardHooks?: boolean;
   /** After the handshake, the office answers the MCP ask with allow. */
@@ -380,22 +394,27 @@ export interface StandaloneOffice extends AgentSide {
 }
 
 export function useStandaloneOffice(options: StandaloneOfficeOptions = {}): StandaloneOffice {
-  const dirs = useTempHome(options.name ?? 'pxl-office-mcp', options.env ?? {}, (d) => {
-    // mock-claude first on PATH (before the server tests' real-claude guard).
-    const bin = path.join(d.home, 'bin');
-    fs.mkdirSync(bin);
-    fs.writeFileSync(path.join(bin, 'claude'), `#!/bin/sh\nexec "${MOCK_CLAUDE}" "$@"\n`, {
-      mode: 0o755,
-    });
-    if (process.platform === 'win32') {
-      fs.writeFileSync(
-        path.join(bin, 'claude.cmd'),
-        `@echo off\r\nnode "${path.resolve(MOCK_CLAUDE)}-runner.cjs" %*\r\n`,
-      );
-    }
-    process.env.PATH = `${bin}${path.delimiter}${process.env.PATH ?? ''}`;
-    options.prepare?.(d);
-  });
+  const dirs = useTempHome(
+    options.name ?? 'pxl-office-mcp',
+    options.env ?? {},
+    (d) => {
+      // mock-claude first on PATH (before the server tests' real-claude guard).
+      const bin = path.join(d.home, 'bin');
+      fs.mkdirSync(bin);
+      fs.writeFileSync(path.join(bin, 'claude'), `#!/bin/sh\nexec "${MOCK_CLAUDE}" "$@"\n`, {
+        mode: 0o755,
+      });
+      if (process.platform === 'win32') {
+        fs.writeFileSync(
+          path.join(bin, 'claude.cmd'),
+          `@echo off\r\nnode "${path.resolve(MOCK_CLAUDE)}-runner.cjs" %*\r\n`,
+        );
+      }
+      process.env.PATH = `${bin}${path.delimiter}${process.env.PATH ?? ''}`;
+      options.prepare?.(d);
+    },
+    options.agentAccess,
+  );
 
   let store: AgentStateStore;
   let runtime: AgentRuntime;

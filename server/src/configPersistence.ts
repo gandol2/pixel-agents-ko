@@ -169,6 +169,10 @@ export interface PixelAgentsConfig {
    *  the consent, so an agent has the same tools whichever surface launched it.
    *  Kept when the MCP is turned off and on. */
   officeMcpTools?: ToolSettings;
+  /** 'full' = the office's own agents have every Pixel Office MCP tool, as
+   *  the user's assistant has. Absent = team access (mcp/secretary.ts). Set by
+   *  hand in the file; no office changes it. */
+  officeMcpAgentAccess?: 'full';
 }
 
 /** A recorded Pixel Office MCP answer (absent = unanswered). */
@@ -468,6 +472,7 @@ export function readConfig(): PixelAgentsConfig {
         ? { officeMcpConsent: parsed.officeMcpConsent }
         : {}),
       ...officeMcpToolsOf(parsed as Record<string, unknown>),
+      ...(parsed.officeMcpAgentAccess === 'full' ? { officeMcpAgentAccess: 'full' as const } : {}),
       ...hostDirectoryDefaultsOf(parsed.hostDirectoryDefaults),
     };
   } catch (err) {
@@ -593,6 +598,11 @@ export function setOfficeMcpConsent(answer: OfficeMcpConsentAnswer | 'unanswered
 /** The Pixel Office MCP's tool settings (nothing stored = every group full). */
 export function getOfficeMcpTools(): ToolSettings {
   return readConfig().officeMcpTools ?? noToolSettings();
+}
+
+/** What the office's own agents may do over the Pixel Office MCP. */
+export function getOfficeMcpAgentAccess(): 'full' | 'team' {
+  return readConfig().officeMcpAgentAccess ?? 'team';
 }
 
 /** Apply `change` (one of mcp/toolGroups.ts's pure edits) to the stored tool

@@ -190,8 +190,10 @@ class TrayApp : ApplicationContext
     static readonly string Root = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
     static readonly string DataDir = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".pixel-agents", "tray");
-    /// <summary>비서의 접속 키. 서버(server/src/mcp/secretary.ts)와 ai-biseo가 읽는다.</summary>
+    /// <summary>비서의 접속 키(전체 권한). 서버(server/src/mcp/secretary.ts)와 ai-biseo가 읽는다.</summary>
     static readonly string SecretaryFile = Path.Combine(Path.GetDirectoryName(DataDir), "secretary.json");
+    /// <summary>비서가 아닌 바깥 세션(팀원)의 접속 키(제한된 권한). 비서 키와 함께 만들고 지운다.</summary>
+    static readonly string TeamFile = Path.Combine(Path.GetDirectoryName(DataDir), "team.json");
     static readonly string LogFile = Path.Combine(DataDir, "server.log");
     static readonly string UpdateLogFile = Path.Combine(DataDir, "update.log");
     /// <summary>빌드 중인 tray/update.mjs의 프로세스 번호</summary>
@@ -437,6 +439,7 @@ class TrayApp : ApplicationContext
         if (File.Exists(SecretaryFile))
         {
             File.Delete(SecretaryFile);
+            File.Delete(TeamFile);
             icon.ShowBalloonTip(5000, Title, "비서 연결을 끊었습니다.", ToolTipIcon.Info);
             return;
         }
@@ -446,21 +449,29 @@ class TrayApp : ApplicationContext
             return;
         }
         if (MessageBox.Show(
-            "비서(ai-biseo)가 사무실 에이전트를 실행, 지시, 종료하고 배치를 바꿀 수 있게 합니다.\n"
+            "비서(ai-biseo)가 나 대신 사무실의 모든 기능을 쓸 수 있게 합니다. 폴더와 캐릭터 삭제,\n"
+            + "PC 셸 명령 실행, 에이전트의 승인 요청에 답하기도 포함됩니다.\n"
+            + "비서가 아닌 세션이 쓸 제한된 팀원 키(team.json)도 함께 만듭니다.\n\n"
             + "이 PC에서 내 계정으로 실행되는 프로그램은 접속 키를 읽을 수 있습니다.\n\n연결할까요?",
             Title, MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
         ConnectSecretary();
         icon.ShowBalloonTip(5000, Title, "비서를 연결했습니다. Paseo의 비서 폴더에서 새 세션을 여세요.", ToolTipIcon.Info);
     }
 
-    /// <summary>지금 켜진 서버의 주소와 새 키를 적는다. 비서는 요청할 때마다 다시 읽는다.</summary>
+    /// <summary>지금 켜진 서버의 주소와 새 키를 비서용과 팀원용으로 따로 적는다. 쓰는 쪽은 요청할 때마다 다시 읽는다.</summary>
     void ConnectSecretary()
+    {
+        WriteKey(TeamFile);
+        WriteKey(SecretaryFile);
+    }
+
+    void WriteKey(string file)
     {
         byte[] key = new byte[32];
         using (RandomNumberGenerator random = RandomNumberGenerator.Create()) random.GetBytes(key);
         string token = BitConverter.ToString(key).Replace("-", "").ToLowerInvariant();
         int port = new Uri(server.Url).Port;
-        File.WriteAllText(SecretaryFile,
+        File.WriteAllText(file,
             "{ \"url\": \"http://127.0.0.1:" + port + "/mcp\", \"token\": \"" + token + "\" }\n");
     }
 

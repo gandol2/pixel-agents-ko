@@ -26,7 +26,7 @@ test.describe('Standalone / Pixel Office MCP characters', () => {
     standaloneOptions: {
       mockClaude: true,
       // The Pixel Office MCP allowed up front: every launch gets it.
-      seedConfig: { officeMcpConsent: 'granted' },
+      seedConfig: { officeMcpConsent: 'granted', officeMcpAgentAccess: 'full' },
     },
   });
 

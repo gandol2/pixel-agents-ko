@@ -8,7 +8,7 @@
 import { agentLabelOf } from '../../../core/src/agentLabel.js';
 import { getCharacterProfiles } from '../characterProfilesStore.js';
 import type { AgentState } from '../types.js';
-import { SECRETARY_CALLER, SECRETARY_NAME } from './secretary.js';
+import { outsideCaller } from './secretary.js';
 
 /** An agent's label: its Nickname, else the name of the character it wears,
  *  else its Directory; null when it has none of them. */
@@ -25,6 +25,7 @@ export function agentLabel(
 
 /** The tag a Message's text is prefixed with. */
 export function messageTag(agentId: number, from: string | null): string {
-  if (agentId === SECRETARY_CALLER) return `[From ${SECRETARY_NAME}, the user's assistant] `;
+  const outside = outsideCaller(agentId);
+  if (outside) return `[From ${outside.name}, ${outside.role}] `;
   return from ? `[From ${from}, agent ${agentId}] ` : `[From agent ${agentId}] `;
 }

@@ -83,7 +83,7 @@ test.describe('Standalone / Message dialogs', () => {
   test.use({
     standaloneOptions: {
       mockClaude: true,
-      seedConfig: { officeMcpConsent: undefined },
+      seedConfig: { officeMcpConsent: undefined, officeMcpAgentAccess: 'full' },
       seedLayout: twoSeatOffice(),
       hostEnv: { PIXEL_AGENTS_MOCK_STDIN: 'record' },
     },

@@ -14,7 +14,8 @@ export const OFFICE_MCP_SUMMARY =
 export const OFFICE_MCP_DISCLOSURE =
   'Agents you launch here get the Pixel Agents Office MCP, with a key of their own that ends ' +
   'with them: they can see the office and its agents, edit the layout, launch and close agents, ' +
-  'read or type into other agents’ terminals, and open, read and type into PC shells (plain ' +
-  'terminals on this machine). Nothing is written to ~/.claude, and Claude ' +
+  'read other agents’ terminals and send them messages. Characters, Directories, PC shells and ' +
+  'answering an agent’s prompts are left to you and your connected assistant. ' +
+  'Nothing is written to ~/.claude, and Claude ' +
   'Code’s permission prompts still apply. In Settings, turn it off or limit ' +
   'agents per tool group (layout, characters, agents, Directories, PC shells, help) to read-only or none.';

@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { MESSAGE_GIST_MAX_LENGTH } from '../../constants.js';
 import { MESSAGE_KEYS } from '../officeOperations.js';
-import { SECRETARY_CALLER } from '../secretary.js';
+import { outsideCaller } from '../secretary.js';
 import { defineTool, ok, refuse } from '../tool.js';
 
 export const sendMessage = defineTool({
@@ -64,7 +64,7 @@ export const sendMessage = defineTool({
     // Shown: the recipients it reached. Text handed back is shown as its sender
     // sends it (messageShow.ts).
     const shown = deliveries.filter((d) => d.delivered).map((d) => d.id);
-    if (shown.length > 0 && caller !== SECRETARY_CALLER) {
+    if (shown.length > 0 && !outsideCaller(caller)) {
       office.messaging.showMessage({ fromId: caller, toIds: shown, gist });
     }
     return ok({

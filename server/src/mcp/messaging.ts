@@ -40,7 +40,6 @@ import type {
   SessionRoute,
 } from './officeOperations.js';
 import { noAgentReason } from './officeOperations.js';
-import { SECRETARY_CALLER } from './secretary.js';
 
 /** How a surface checks a Message before it is typed, and again before its Enter. */
 export interface DeliveryGuard {
@@ -109,10 +108,12 @@ export function turnGuard(
   };
 }
 
-/** Why the secretary may not type `content` into `agent` now, or null: what waits
- *  for the user is the user's to answer, and typed text could answer it. */
-function secretaryRefusal(agent: AgentState, content: MessageContent): string | null {
-  if (!('text' in content)) return 'The secretary cannot press keys: leave prompts to the user.';
+/** Why a sender that answers no prompts may not type `content` into `agent` now, or null:
+ *  what waits for the user is the user's to answer, and typed text could answer it. */
+function promptRefusal(agent: AgentState, content: MessageContent): string | null {
+  if (!('text' in content)) {
+    return 'You cannot press keys in an agent: leave prompts to the user and their assistant (비서).';
+  }
   const status = statusOf(agent);
   if (status === 'done' || status === 'active') return null;
   return `Agent ${agent.id} is waiting for its user (${status}), and typed text could answer that prompt. Tell the user to answer it in the office, or send once list_agents shows agent ${agent.id} done or active.`;
@@ -186,6 +187,8 @@ export function createMessaging(
   terminals: AgentTerminals,
   guard: DeliveryGuard,
   routes: SessionRoutes = () => null,
+  /** Whether a sender may answer an agent's prompt in the user's place (secretary.ts). */
+  mayAnswerPrompts: (from: number) => boolean = () => true,
 ): Messaging {
   // One Message at a time per recipient: its check and its typing (a paste,
   // the pause, the Enter) never interleave with another sender's.
@@ -225,7 +228,7 @@ export function createMessaging(
       };
     }
     return oneAtATime(id, async () => {
-      const kept = from === SECRETARY_CALLER ? secretaryRefusal(agent, content) : null;
+      const kept = mayAnswerPrompts(from) ? null : promptRefusal(agent, content);
       if (kept) return refused(kept);
       const checked = await guard.check(id, content);
       if (!checked.ok) return refused(checked.reason);
@@ -251,8 +254,7 @@ export function createMessaging(
       // Its own write, after the paste has landed: see MESSAGE_SUBMIT_DELAY_MS.
       await pause(MESSAGE_SUBMIT_DELAY_MS);
       const notNow =
-        guard.beforeSubmit(id) ??
-        (from === SECRETARY_CALLER ? secretaryRefusal(agent, content) : null);
+        guard.beforeSubmit(id) ?? (mayAnswerPrompts(from) ? null : promptRefusal(agent, content));
       if (notNow) {
         return refused(`Your text was typed into agent ${id}'s input but not submitted: ${notNow}`);
       }
