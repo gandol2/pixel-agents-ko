@@ -25,6 +25,7 @@ import {
   UNCOLORED,
 } from '../../constants.js';
 import { officeSettings } from '../../settings/settingsStore.js';
+import { isDrifter } from '../drifter.js';
 import { getColorizedFloorSprite, hasFloorSprites, WALL_COLOR } from '../floorTiles.js';
 import { mapOffset } from '../projection.js';
 import {
@@ -388,7 +389,8 @@ export function renderScene(
   // Characters
   for (const ch of characters) {
     if (ch.spawnHeld) continue; // not here yet: its launcher is on its way
-    const sprites = getCharacterSprites(ch.palette, ch.repeat, ch.blinkShut > 0);
+    const blink = ch.blinkShut > 0;
+    const sprites = getCharacterSprites(ch.palette, ch.repeat, blink, isDrifter(ch));
     const spriteData = getCharacterSprite(ch, sprites);
     const cached = getCachedSprite(spriteData, zoom);
     // Sitting offset: shift character down when seated so they visually sit in the chair

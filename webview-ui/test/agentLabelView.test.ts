@@ -335,14 +335,21 @@ describe('agentLabelHasBox: what is inside the box, and what hangs under it', ()
 });
 
 describe('agentLabelView: the name part', () => {
-  it.each<[string, string | null, string | null, boolean]>([
-    ['the Nickname', 'Ada', 'Byte', true],
-    ["the character's name, with no Nickname", null, 'Byte', true],
-    ['nothing, with neither (never the Directory)', null, null, false],
-  ])('names the agent by %s', (_, nickname, characterName, named) => {
-    const facts = { ...FULL, nickname, characterName };
-    expect(agentLabelView(DEFAULT_AGENT_LABEL, facts, HOVERED)?.parts.includes('name')).toBe(named);
-    expect(agentLabelName(facts)).toBe(nickname ?? characterName);
+  it.each<[string, Partial<AgentLabelFacts>, string | null]>([
+    ['the Nickname', { nickname: 'Ada', characterName: 'Byte' }, 'Ada'],
+    [
+      '잡상인 and the character, with no Nickname',
+      { isDrifter: true, characterName: 'Byte' },
+      '👤 잡상인 Byte',
+    ],
+    [
+      '잡상인 alone, with neither (never the Directory)',
+      { isDrifter: true, characterName: null },
+      '👤 잡상인',
+    ],
+    ["a Teammate's or Sub-agent's character's name", { characterName: 'Byte' }, 'Byte'],
+  ])('names the agent by %s', (_, over, name) => {
+    expect(agentLabelName({ ...FULL, nickname: null, ...over })).toBe(name);
   });
 });
 

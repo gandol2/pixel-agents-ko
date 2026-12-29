@@ -1,0 +1,41 @@
+/**
+ * The drifter (잡상인): an agent with no Nickname, as the office shows it. Its
+ * label says so (agentLabelView `noNicknameName`) and it is drawn bald, in its
+ * underwear (`DRIFTER_PROFILE`). Display only: the character it was assigned is
+ * untouched and returns with a Nickname. Teammates (named by their team),
+ * Sub-agents and the Intro's greeter are never one.
+ */
+
+import {
+  CHARACTER_PROFILE_VERSION,
+  type CharacterProfile,
+} from '../../../core/src/characterProfiles.js';
+import { UNDERWEAR } from '../../../core/src/characters/slots.js';
+import type { Character } from './types.js';
+
+/** Built from the bundled wardrobe alone, so every machine draws it alike. */
+export const DRIFTER_PROFILE: CharacterProfile = {
+  v: CHARACTER_PROFILE_VERSION,
+  id: 'drifter',
+  body: 'flat',
+  eyeShape: 'plain',
+  under: UNDERWEAR,
+};
+
+export function isDrifter(
+  ch: Pick<Character, 'nickname' | 'isSubagent' | 'leadAgentId' | 'agentName' | 'isGreeter'>,
+): boolean {
+  return (
+    !ch.nickname && !ch.isSubagent && !ch.isGreeter && ch.leadAgentId === undefined && !ch.agentName
+  );
+}
+
+let drifterAgents: (agentId: number) => boolean = () => false;
+
+/** Let rows that know an agent by id alone (the conversation and Worktree lists) ask. */
+export function registerDrifterAgents(lookup: (agentId: number) => boolean): void {
+  drifterAgents = lookup;
+}
+
+export const isDrifterAgent = (agentId: number | undefined): boolean =>
+  agentId !== undefined && drifterAgents(agentId);

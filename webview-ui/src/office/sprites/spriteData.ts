@@ -80,6 +80,13 @@ export function getLoadedCharacterCount(): number {
   return loadedCharacters ? loadedCharacters.length : DEFAULT_CHARACTER_PROFILES.length;
 }
 
+/** The drifter's sheet (drifter.ts), open-eyed and shut; none until the cast renders. */
+let drifter: { open: LoadedCharacterData; shut: LoadedCharacterData | null } | null = null;
+
+export function setDrifterTemplates(next: typeof drifter): void {
+  drifter = next;
+}
+
 let templatesVersion = 0;
 const templateListeners = new Set<() => void>();
 
@@ -131,24 +138,32 @@ export function getCharacterSprites(
   paletteIndex: number,
   repeat = 0,
   blink = false,
+  asDrifter = false,
 ): CharacterSprites {
-  const cacheKey = `${paletteIndex}:${repeat}:${blink ? 1 : 0}`;
+  const bare = asDrifter ? drifter : null;
+  const cacheKey = bare ? `drifter:${blink ? 1 : 0}` : `${paletteIndex}:${repeat}:${blink ? 1 : 0}`;
   const cached = spriteCache.get(cacheKey);
   if (cached) return cached;
 
   let sprites: CharacterSprites;
 
-  if (loadedCharacters) {
-    // Use pre-colored character sprites directly (no palette swapping)
-    const palette = paletteIndex % loadedCharacters.length;
-    const variant = repeat || blink ? variants?.(palette, repeat, blink) : null;
-    if (!variant && blink) {
-      // No blink for this one: its open-eyed sprites, shared under this key too.
-      sprites = getCharacterSprites(paletteIndex, repeat);
-      spriteCache.set(cacheKey, sprites);
-      return sprites;
+  if (bare || loadedCharacters) {
+    let char: LoadedCharacterData;
+    if (bare) {
+      char = (blink ? bare.shut : null) ?? bare.open;
+    } else {
+      // Use pre-colored character sprites directly (no palette swapping)
+      const loaded = loadedCharacters!;
+      const palette = paletteIndex % loaded.length;
+      const variant = repeat || blink ? variants?.(palette, repeat, blink) : null;
+      if (!variant && blink) {
+        // No blink for this one: its open-eyed sprites, shared under this key too.
+        sprites = getCharacterSprites(paletteIndex, repeat);
+        spriteCache.set(cacheKey, sprites);
+        return sprites;
+      }
+      char = variant ?? loaded[palette];
     }
-    const char = variant ?? loadedCharacters[palette];
     const d = char.down;
     const u = char.up;
     const rt = char.right;

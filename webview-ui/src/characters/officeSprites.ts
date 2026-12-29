@@ -16,7 +16,8 @@ import { SHEET_W } from '../../../core/src/characters/sheet.js';
 import { canBlink } from '../../../core/src/characters/slots.js';
 import { CAST_OFFICE_SYNC_MS } from '../constants.js';
 import { adjustSprite } from '../office/colorize.js';
-import { setCharacterTemplates } from '../office/sprites/spriteData.js';
+import { DRIFTER_PROFILE } from '../office/drifter.js';
+import { setCharacterTemplates, setDrifterTemplates } from '../office/sprites/spriteData.js';
 import type { CastState } from './cast.js';
 
 /** A composed 128x96 character sheet as the office's per-direction frame sprites. */
@@ -90,6 +91,10 @@ function sync(): void {
   const { renderer, profiles } = source.getState();
   if (!renderer || !profiles.length) return;
   const sprites = profiles.map((p) => officeSpritesOf(renderer.sheet(p)));
+  setDrifterTemplates({
+    open: officeSpritesOf(renderer.sheet(DRIFTER_PROFILE)),
+    shut: blinkSprites(renderer, DRIFTER_PROFILE, DRIFTER_PROFILE),
+  });
   // The repeats are drawn from this same cast, so they never fall out of step.
   setCharacterTemplates([...sprites, ...external], (palette, repeat, blink) => {
     const profile = profiles[palette];

@@ -18,6 +18,7 @@ import {
   RECENT_CONVERSATIONS_COUNT,
 } from '../constants.js';
 import { prefersReducedMotion } from '../hooks/usePresence.js';
+import { isDrifterAgent } from '../office/drifter.js';
 import { transport } from '../transport/index.js';
 import { recentAcross } from './recent.js';
 import { timeAgo } from './timeAgo.js';
@@ -448,7 +449,12 @@ export function ConversationRow({ conversation, where, onPress, statusFor, now, 
     >
       <span className="shrink-0 flex" style={{ width: MUGSHOT_CROP_SIDE_PX }}>
         {palette !== undefined ? (
-          <CharacterMugShot palette={palette} repeat={repeat ?? 0} zoom={1} />
+          <CharacterMugShot
+            palette={palette}
+            repeat={repeat ?? 0}
+            drifter={isDrifterAgent(agentId)}
+            zoom={1}
+          />
         ) : (
           // Never seen in the office: it gets a character when it resumes.
           <span

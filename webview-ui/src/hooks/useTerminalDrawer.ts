@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AgentActivity, AgentAppearance, TabStatus } from '../components/AgentCard.js';
 import { TERMINAL_DRAWER_DEFAULT_WIDTH_PX } from '../constants.js';
 import { waitsForInput } from '../office/agentLabelView.js';
+import { isDrifter } from '../office/drifter.js';
 import type { OfficeState } from '../office/engine/officeState.js';
 import type { ToolActivity } from '../office/types.js';
 import type { TerminalConnectionStatus } from '../terminal/terminalClient.js';
@@ -191,7 +192,13 @@ export function useTerminalDrawer({
     (id: number): AgentAppearance => {
       const ch = getOfficeState().characters.get(id);
       return ch
-        ? { palette: ch.palette, repeat: ch.repeat, worktree: ch.worktree, nickname: ch.nickname }
+        ? {
+            palette: ch.palette,
+            repeat: ch.repeat,
+            worktree: ch.worktree,
+            nickname: ch.nickname,
+            drifter: isDrifter(ch),
+          }
         : DEFAULT_APPEARANCE;
     },
     [getOfficeState],

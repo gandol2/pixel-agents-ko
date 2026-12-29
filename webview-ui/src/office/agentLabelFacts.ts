@@ -8,6 +8,7 @@
 import type { AgentLabelStatus } from '../../../core/src/agentLabelSetting.js';
 import { AGENT_ACTIVITY_TEXT } from '../constants.js';
 import { type AgentLabelFacts, waitsForInput } from './agentLabelView.js';
+import { isDrifter } from './drifter.js';
 import type { Character, ToolActivity } from './types.js';
 
 /** A sub-agent's character as the label reads it: useExtensionMessages'
@@ -106,6 +107,7 @@ export function agentLabelFactsOf(ch: Character, input: AgentLabelFactsInput): A
   return {
     status,
     isSubagent: isSub,
+    isDrifter: isDrifter(ch),
     activity,
     dot,
     teamRole: teamRole ? { text: teamRole, lead: !!ch.isTeamLead } : null,

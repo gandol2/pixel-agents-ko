@@ -9,6 +9,7 @@
 
 import { MESSAGE_DIALOG_ARRIVE_TIMEOUT_MS } from '../constants.js';
 import { prefersReducedMotion } from '../hooks/usePresence.js';
+import { isDrifter } from '../office/drifter.js';
 import type { OfficeState } from '../office/engine/officeState.js';
 import {
   messageDialogShown,
@@ -29,7 +30,8 @@ export interface PresentedMessage {
 function speakerOf(os: OfficeState, id: number): MessageSpeaker | null {
   const ch = os.characters.get(id);
   const name = os.pieces.nameOf(id);
-  return ch && name !== null ? { id, palette: ch.palette, repeat: ch.repeat, name } : null;
+  if (!ch || name === null) return null;
+  return { id, palette: ch.palette, repeat: ch.repeat, name, drifter: isDrifter(ch) };
 }
 
 /**

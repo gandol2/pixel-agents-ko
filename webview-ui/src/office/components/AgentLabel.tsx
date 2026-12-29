@@ -5,6 +5,8 @@
  * character) and the Settings preview draw the same label.
  */
 
+import { Fragment } from 'react';
+
 import { Button } from '../../components/ui/Button.js';
 import { PixelIcon } from '../../components/ui/PixelIcon.js';
 import {
@@ -12,6 +14,8 @@ import {
   CONTEXT_GAUGE_GAP_PX,
   CONTEXT_GAUGE_HEIGHT_PX,
   CONTEXT_GAUGE_WIDTH_PX,
+  DRIFTER_MARK,
+  DRIFTER_MARK_FILTER,
   TEAM_LEAD_COLOR,
   TEAM_ROLE_COLOR,
 } from '../../constants.js';
@@ -28,6 +32,18 @@ const DOT_COLOR = {
   active: 'var(--color-status-active)',
   attention: 'var(--color-status-permission)',
 } as const;
+
+/** A part of the origin line. The drifter's mark is an emoji that comes in the
+ *  system font's own colours: greyed, so it reads as a plain silhouette. */
+function OriginPart({ text }: { text: string }) {
+  if (!text.startsWith(DRIFTER_MARK)) return text;
+  return (
+    <>
+      <span style={{ filter: DRIFTER_MARK_FILTER }}>{DRIFTER_MARK}</span>
+      {text.slice(DRIFTER_MARK.length)}
+    </>
+  );
+}
 
 export function AgentLabel({
   view,
@@ -99,7 +115,12 @@ export function AgentLabel({
                 className="leading-none overflow-hidden text-ellipsis block"
                 style={{ fontSize: font.origin }}
               >
-                {origin.join(' · ')}
+                {origin.map((part, i) => (
+                  <Fragment key={i}>
+                    {i > 0 && ' · '}
+                    <OriginPart text={String(part)} />
+                  </Fragment>
+                ))}
                 {branch && (
                   <>
                     {origin.length > 0 && ' · '}

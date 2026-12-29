@@ -27,7 +27,12 @@ import {
 function Speaker({ who }: { who: MessageSpeaker }) {
   return (
     <span className="message-dialog-who" data-agent-id={who.id}>
-      <CharacterMugShot palette={who.palette} repeat={who.repeat} zoom={INTRO_SPEAKER_MUG_ZOOM} />
+      <CharacterMugShot
+        palette={who.palette}
+        repeat={who.repeat}
+        drifter={who.drifter}
+        zoom={INTRO_SPEAKER_MUG_ZOOM}
+      />
       <span className="intro-dialog-name">{who.name}</span>
     </span>
   );

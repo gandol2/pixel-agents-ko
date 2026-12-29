@@ -17,6 +17,8 @@ export interface AgentAppearance {
   worktree?: AgentWorktree;
   /** The Nickname it was launched with: in the title, after the agent's number. */
   nickname?: string;
+  /** Drawn as the drifter (office/drifter.ts). */
+  drifter?: boolean;
 }
 
 /** Agent activity reflected by the tab's status dot. */
@@ -67,6 +69,7 @@ export function AgentCard({
         <CharacterMugShot
           palette={appearance.palette}
           repeat={appearance.repeat}
+          drifter={appearance.drifter}
           cropTop={CARD_MUGSHOT_CROP_TOP_ROW}
         />
         {/* A Worktree agent's mark, over the mug shot's top-left corner (the

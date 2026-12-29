@@ -24,6 +24,8 @@ import {
 import type { PcShell } from '../../../../core/src/messages.js';
 import { pcShellName } from '../../../../core/src/pcShells.js';
 import { FURNITURE_LABEL_HOVER_GRACE_MS, UNNAMED_AGENT_LABEL } from '../../constants.js';
+import { noNicknameName } from '../agentLabelView.js';
+import { isDrifter } from '../drifter.js';
 import { furnitureAt } from '../editor/editorActions.js';
 import { activeCatalog, getCatalogEntry } from '../layout/furnitureCatalog.js';
 import type {
@@ -152,8 +154,7 @@ export class PiecesController {
 
   /**
    * What the office knows about a piece, for core's pieceView: the agent working
-   * at it, named by core's agentLabelOf (Nickname, else its character's name, else
-   * its Directory), its panel in use — its live PC shell, named by its Directory
+   * at it, named as its label names it (no Nickname: noNicknameName), its panel in use — its live PC shell, named by its Directory
    * (or "Home") — and where a new one may open: the Directories mapped to the Area
    * it stands in (core's piecePlaces, as the server resolves an open).
    */
@@ -413,12 +414,15 @@ export class PiecesController {
     );
   }
 
-  /** How the office names an agent to the user (core's agentLabelOf). */
+  /** How the office names an agent to the user: as its label does (agentLabelView),
+   *  else core's agentLabelOf. */
   private agentName(ch: Character): string {
+    const characterName = this.characterName(ch.palette);
+    if (isDrifter(ch)) return noNicknameName(characterName);
     return (
       agentLabelOf({
         nickname: ch.nickname,
-        characterName: this.characterName(ch.palette),
+        characterName,
         directoryName: ch.directoryName,
       }) ?? UNNAMED_AGENT_LABEL
     );
