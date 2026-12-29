@@ -29,6 +29,7 @@ import {
   makeDirLink,
   ORIGIN_DEFAULT_FALLBACKS,
   originHeadBranch,
+  removeCheckout,
 } from './worktreeGit.js';
 import { worktreePathIn, worktreesExcludeLine, worktreesFolder } from './worktreeLocation.js';
 import { randomWorktreeName, worktreeNameProblem } from './worktreeNames.js';
@@ -165,7 +166,7 @@ async function createNow(
     writeRegistry(entries);
   } catch (err) {
     await git(root, ['worktree', 'unlock', worktreePath]);
-    await git(root, ['worktree', 'remove', '--force', worktreePath]);
+    await removeCheckout(root, worktreePath, { force: true });
     await git(root, ['branch', '-D', branch]);
     return { ok: false, reason: err instanceof Error ? err.message : String(err) };
   }

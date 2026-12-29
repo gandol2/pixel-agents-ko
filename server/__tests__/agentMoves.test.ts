@@ -49,14 +49,15 @@ interface Recording {
 
 /** A recording with its placeholders resolved against `repo`. */
 function recording(kind: 'interactive' | 'print-mode', repo: string): Recording {
+  // Spelled as this OS does, and escaped: the text is JSON.
+  const native = (base: string, below: string) =>
+    JSON.stringify(base + (base.includes('\\') ? below.replace(/\//g, '\\') : below)).slice(1, -1);
   const resolve = (text: string) =>
     text
       .split('-REPO_PARENT-repo')
       .join(normalizeProjectPath(repo))
-      .split('/REPO_PARENT/repo')
-      .join(repo)
-      .split('/HOME')
-      .join(os.homedir());
+      .replace(/\/REPO_PARENT\/repo((?:\/[\w.@-]+)*)/g, (_, below: string) => native(repo, below))
+      .replace(/\/HOME((?:\/[\w.@-]+)*)/g, (_, below: string) => native(os.homedir(), below));
   const lines = (file: string) =>
     resolve(fs.readFileSync(path.join(FIXTURES, file), 'utf-8'))
       .split('\n')

@@ -57,7 +57,9 @@ async function until(check: () => boolean, timeoutMs = 2_000): Promise<void> {
 const SPAWN = { agentId: 1, command: 'claude', args: [], env: {}, cols: 40, rows: 6 };
 
 for (const where of ['in process', 'PTY host'] as const) {
-  describe(`agent terminals (${where})`, () => {
+  // The PTY host (development only) listens on a Unix socket: Windows has none.
+  const skipped = process.platform === 'win32' && where !== 'in process';
+  describe.skipIf(skipped)(`agent terminals (${where})`, () => {
     let dir: string;
     let spawned: FakePty[];
     let sessions: TerminalSessions;

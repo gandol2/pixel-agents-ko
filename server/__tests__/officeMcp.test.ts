@@ -189,7 +189,10 @@ describe('Pixel Office MCP (composed server, mock-claude launches)', () => {
     const file = mcpConfigPath(me.args);
     expect(file).not.toBeNull();
     // 0600, holds the endpoint and its own token, never the server's.
-    expect(fs.statSync(file!).mode & 0o777).toBe(0o600);
+    // (Windows has no such permission bits.)
+    if (process.platform !== 'win32') {
+      expect(fs.statSync(file!).mode & 0o777).toBe(0o600);
+    }
     const raw = fs.readFileSync(file!, 'utf8');
     expect(raw).not.toContain(h.token);
     const config = JSON.parse(raw) as {

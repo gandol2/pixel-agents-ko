@@ -116,8 +116,7 @@ describe('Messages (composed server, mock-claude in a PTY)', () => {
 
     const results = await sendMessage(a.client, { to: [b.id], keys });
     expect(results).toEqual([{ agent_id: b.id, delivered: true }]);
-    await waitFor(() => typed(b).length >= keys.length, 'every key');
-    expect(typed(b)).toEqual([
+    const bytes = [
       '\r',
       ESC,
       '\t',
@@ -128,7 +127,11 @@ describe('Messages (composed server, mock-claude in a PTY)', () => {
       `${ESC}[D`,
       '\x7f',
       ...'0123456789'.split(''),
-    ]);
+    ];
+    await waitFor(() => typed(b).join('').length >= bytes.join('').length, 'every key');
+    // (Windows' console may hand a busy program two writes in one read.)
+    if (process.platform === 'win32') expect(typed(b).join('')).toBe(bytes.join(''));
+    else expect(typed(b)).toEqual(bytes);
   });
 
   it('types text into an agent mid-turn, and presses keys there too: no token, whatever its screen', async () => {

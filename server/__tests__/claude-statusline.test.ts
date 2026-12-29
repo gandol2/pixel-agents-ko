@@ -140,7 +140,9 @@ describe('claude-statusline.js integration', () => {
     expect(server.received).toHaveLength(0);
   });
 
-  itBuilt("passes the user's status line through: stdin, env, output, exit code", async () => {
+  // The wrapped command is a POSIX shell's; the installer never wraps one on Windows.
+  const itWraps = process.platform === 'win32' ? it.skip : itBuilt;
+  itWraps("passes the user's status line through: stdin, env, output, exit code", async () => {
     const { code, stdout } = await run(
       INPUT,
       wrap(

@@ -51,7 +51,10 @@ const options = (name: string, ptyHost: boolean) => ({
   ptyHost,
 });
 
-describe('PC shells across a server restart, with the PTY host', () => {
+// The PTY host (development only) listens on a Unix socket: Windows has none.
+const describePtyHost = describe.skipIf(process.platform === 'win32');
+
+describePtyHost('PC shells across a server restart, with the PTY host', () => {
   const h = useStandaloneOffice(options('pxl-pcs-host', true));
   const shells = pcShellDriver(h);
 
@@ -109,7 +112,7 @@ describe('PC shells across a server restart, with the PTY host', () => {
   });
 });
 
-describe('PC shells the PTY host kept without a saved record', () => {
+describePtyHost('PC shells the PTY host kept without a saved record', () => {
   const h = useStandaloneOffice(options('pxl-pcs-orphan', true));
   const shells = pcShellDriver(h);
 
@@ -183,7 +186,11 @@ describe('PC shells outlive what they were opened from', () => {
     expect(readConfig().directories.some((d) => d.name === 'mine')).toBe(false);
 
     // Still running, and still announced as it was: a new office's snapshot too.
-    term.type('echo STILL-$((40+2))\r');
+    term.type(
+      process.platform === 'win32'
+        ? 'for %i in (42) do @echo STILL-%i\r'
+        : 'echo STILL-$((40+2))\r',
+    );
     await term.waitFor(/STILL-42/);
     expect(shells.shells()).toEqual([announced]);
     const late = await h.connectOffice();

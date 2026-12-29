@@ -22,6 +22,9 @@ const IDENTITY = [
   'commit.gpgsign=false',
   '-c',
   'init.defaultBranch=main',
+  // Git for Windows turns it on: files would come back with other line ends.
+  '-c',
+  'core.autocrlf=false',
 ];
 
 function env(): NodeJS.ProcessEnv {
@@ -34,12 +37,16 @@ function env(): NodeJS.ProcessEnv {
 
 /** Run git in `cwd`; returns its trimmed stdout. Throws on failure. */
 export function gitIn(cwd: string, ...args: string[]): string {
-  return execFileSync('git', [...IDENTITY, ...args], {
+  const out = execFileSync('git', [...IDENTITY, ...args], {
     cwd,
     env: env(),
     encoding: 'utf-8',
     stdio: ['ignore', 'pipe', 'pipe'],
   }).trim();
+  // git lists worktrees with forward slashes on Windows too.
+  return args[0] === 'worktree' && args[1] === 'list'
+    ? out.replace(/^worktree (.+)$/gm, (_, folder: string) => `worktree ${path.normalize(folder)}`)
+    : out;
 }
 
 /** Whether git succeeds in `cwd`. */

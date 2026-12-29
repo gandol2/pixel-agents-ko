@@ -90,6 +90,9 @@ describe('launchStandaloneAgent', () => {
 
   beforeEach(() => {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pxl-launcher-test-'));
+    // No claude on the PATH: Windows would resolve it to a claude.cmd run through cmd.exe
+    // (spawnTarget.test.ts), and the command itself is asserted here.
+    vi.stubEnv('PATH', tempDir);
     projectDir = path.join(tempDir, 'project-sessions');
     fs.mkdirSync(projectDir, { recursive: true });
     store = new AgentStateStore();
@@ -100,6 +103,7 @@ describe('launchStandaloneAgent', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllEnvs();
     runtime.dispose();
     store.dispose();
     removeTempDir(tempDir);

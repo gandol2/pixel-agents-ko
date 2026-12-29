@@ -12,6 +12,22 @@ const isolatedHome = fs.mkdtempSync(path.join(os.tmpdir(), 'pxl-test-home-'));
 process.env.HOME = isolatedHome;
 process.env.USERPROFILE = isolatedHome;
 
+// os.homedir() reads USERPROFILE on Windows: a suite that redirects HOME alone would share
+// this file's home, each test finding what the last one wrote. There, USERPROFILE follows HOME.
+if (process.platform === 'win32') {
+  process.env = new Proxy(process.env, {
+    set(env, key, value) {
+      if (key === 'HOME') env.USERPROFILE = value;
+      return Reflect.set(env, key, value);
+    },
+  });
+}
+
+// Git for Windows checks files out with CRLF by default: what a test commits comes back as is.
+process.env.GIT_CONFIG_COUNT = '1';
+process.env.GIT_CONFIG_KEY_0 = 'core.autocrlf';
+process.env.GIT_CONFIG_VALUE_0 = 'false';
+
 /**
  * No test may run the real `claude`: on macOS its login lives in the keychain, not
  * under $HOME, so a stray spawn would start a real, billed session. A stub that fails

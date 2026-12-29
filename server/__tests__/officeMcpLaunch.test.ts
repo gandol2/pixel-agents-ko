@@ -63,9 +63,12 @@ describe('launch_agent (composed server, mock-claude in a PTY)', () => {
 
   // ── Helpers ─────────────────────────────────────────────────
 
-  function startOf(sessionId: string): ReturnType<typeof h.starts>[number] {
-    const found = h.starts().find((s) => s.sessionId === sessionId);
-    if (!found) throw new Error(`no start for ${sessionId}`);
+  /** The CLI's start, once it has said so (it may run after the launch is answered). */
+  async function startOf(sessionId: string): Promise<ReturnType<typeof h.starts>[number]> {
+    const found = await waitFor(
+      () => h.starts().find((s) => s.sessionId === sessionId),
+      `the start of ${sessionId}`,
+    );
     return found;
   }
 
@@ -118,7 +121,7 @@ describe('launch_agent (composed server, mock-claude in a PTY)', () => {
     const agent = h.store.get(reply.agent_id)!;
     expect(agent.directoryName).toBe('proj');
     expect(h.ptyManager.get(reply.agent_id)?.hasExited).toBe(false);
-    const start = startOf(reply.session_id);
+    const start = await startOf(reply.session_id);
     expect(start.cwd).toBe(h.workspace);
     expect(start.args.slice(0, 2)).toEqual(['--session-id', reply.session_id]);
     expect(start.args).toContain('--mcp-config');
@@ -136,7 +139,10 @@ describe('launch_agent (composed server, mock-claude in a PTY)', () => {
   it('first message, model and permission mode reach the CLI as argv; character and nickname are worn', async () => {
     const { client } = await caller();
     const label = getCharacterProfiles()[2].name!;
-    const message = `--help is not a flag here; "quote" $HOME \`tick\` 'x'\nsecond line`;
+    // (The mock is a claude.cmd on Windows, and a batch file takes one line.)
+    const message =
+      `--help is not a flag here; "quote" $HOME \`tick\` 'x'` +
+      (process.platform === 'win32' ? '' : '\nsecond line');
     const reply = await launched(client, {
       directory: 'proj',
       first_message: message,
@@ -148,7 +154,7 @@ describe('launch_agent (composed server, mock-claude in a PTY)', () => {
       nickname: '  reviewer ',
     });
 
-    const { args } = startOf(reply.session_id);
+    const { args } = await startOf(reply.session_id);
     // The prompt is the last argv entry, after `--`, byte for byte.
     expect(args.slice(-2)).toEqual(['--', message]);
     expect(args[args.indexOf('--model') + 1]).toBe('opus');
@@ -251,7 +257,7 @@ describe('launch_agent (composed server, mock-claude in a PTY)', () => {
       directory: 'proj',
       permission_mode: 'bypassPermissions',
     });
-    const { args } = startOf(reply.session_id);
+    const { args } = await startOf(reply.session_id);
     expect(args).toContain('--dangerously-skip-permissions');
     expect(args).not.toContain('--permission-mode');
   });
@@ -289,7 +295,7 @@ describe('launch_agent (composed server, mock-claude in a PTY)', () => {
     const agent = h.store.get(reply.agent_id)!;
     expect(agent.directoryName).toBe('proj');
     expect(agent.worktree).toMatchObject({ name: 'feat-x' });
-    expect(startOf(reply.session_id).cwd).toBe(agent.worktree!.path);
+    expect((await startOf(reply.session_id)).cwd).toBe(agent.worktree!.path);
     expect(gitIn(agent.worktree!.path, 'branch', '--show-current')).toBe(agent.worktree!.branch);
   });
 
@@ -309,7 +315,7 @@ describe('launch_agent (composed server, mock-claude in a PTY)', () => {
       gist: 'Carry on',
     });
     expect(reply.session_id).toBe(RESUMED);
-    const { args } = startOf(RESUMED);
+    const { args } = await startOf(RESUMED);
     expect(args.slice(0, 2)).toEqual(['--resume', RESUMED]);
     expect(args.slice(-2)).toEqual(['--', 'carry on']);
 

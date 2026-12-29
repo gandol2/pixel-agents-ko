@@ -13,6 +13,7 @@
 
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -389,7 +390,7 @@ export function useStandaloneOffice(options: StandaloneOfficeOptions = {}): Stan
     if (process.platform === 'win32') {
       fs.writeFileSync(
         path.join(bin, 'claude.cmd'),
-        `@echo off\r\ncall "${path.resolve(MOCK_CLAUDE)}.cmd" %*\r\n`,
+        `@echo off\r\nnode "${path.resolve(MOCK_CLAUDE)}-runner.cjs" %*\r\n`,
       );
     }
     process.env.PATH = `${bin}${path.delimiter}${process.env.PATH ?? ''}`;
@@ -544,7 +545,17 @@ export function useStandaloneOffice(options: StandaloneOfficeOptions = {}): Stan
       );
     },
     useClaude(script) {
-      fs.writeFileSync(path.join(dirs.home(), 'bin', 'claude'), script, { mode: 0o755 });
+      const file = path.join(dirs.home(), 'bin', 'claude');
+      fs.writeFileSync(file, script, { mode: 0o755 });
+      if (process.platform === 'win32') {
+        // The same script, run by the sh that Git for Windows brings.
+        const gitCore = execFileSync('git', ['--exec-path'], { encoding: 'utf8' }).trim();
+        const usrBin = path.resolve(gitCore, '../../../usr/bin');
+        fs.writeFileSync(
+          `${file}.cmd`,
+          `@echo off\r\nset "PATH=${usrBin};%PATH%"\r\nsh.exe "${file}" %*\r\n`,
+        );
+      }
     },
     invocations: () => mockLog('invocations.log'),
     starts: () =>

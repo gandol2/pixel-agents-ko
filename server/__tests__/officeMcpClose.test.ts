@@ -16,6 +16,8 @@ import { gitIn, gitOk, makeRepo, removeTempRepos, writeFile } from './fixtures/g
 import { type Message, useStandaloneOffice, waitFor } from './helpers/officeMcpHarness.js';
 
 describe('Pixel Office MCP: close_agent', () => {
+  // Registered first, so run last: once the office has stopped its agents.
+  afterEach(() => removeTempRepos());
   const h = useStandaloneOffice({
     name: 'pxl-close',
     close: true,
@@ -23,7 +25,6 @@ describe('Pixel Office MCP: close_agent', () => {
     forwardHooks: true,
     grant: true,
   });
-  afterEach(() => removeTempRepos());
   const { send, hook } = h;
 
   // ── Helpers ─────────────────────────────────────────────────

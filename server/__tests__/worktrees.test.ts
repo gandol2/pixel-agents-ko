@@ -365,11 +365,33 @@ describe('retire: the leave rules', () => {
       excludeFile,
       fs.readFileSync(excludeFile, 'utf-8').replace('/node_modules\n', ''),
     );
-    expect(gitIn(worktree.path, 'status', '--porcelain')).toBe('?? node_modules');
+    // (On Windows the link is a junction, a folder to git: the pattern ignores it.)
+    expect(gitIn(worktree.path, 'status', '--porcelain')).toBe(
+      process.platform === 'win32' ? '' : '?? node_modules',
+    );
 
     expect(await inspect(worktree)).toMatchObject({ uncommittedFiles: 0 });
     expect(await retire(worktree)).toMatchObject({ ok: true, outcome: 'removed' });
     expect(fs.existsSync(path.join(repo, 'node_modules/pkg/index.js'))).toBe(true);
+  });
+
+  it('a linked folder nothing ignores is no change either, and discarding never deletes through it', async () => {
+    const repo = makeRepo();
+    writeFile(repo, 'assets/big/model.bin', 'x\n');
+    const worktree = await created(repo, { symlinkDirectories: ['assets'] });
+    const excludeFile = path.join(repo, '.git', 'info', 'exclude');
+    fs.writeFileSync(excludeFile, fs.readFileSync(excludeFile, 'utf-8').replace('/assets\n', ''));
+    expect(gitIn(worktree.path, 'status', '--porcelain')).toMatch(/^\?\? assets/);
+    expect(await inspect(worktree)).toMatchObject({ uncommittedFiles: 0 });
+
+    writeFile(worktree.path, 'work.txt', 'work\n');
+    await retire(worktree);
+    expect(await decide(worktree, { choice: 'discard', confirmedFiles: 1 })).toMatchObject({
+      ok: true,
+      outcome: 'removed',
+    });
+    expect(fs.existsSync(worktree.path)).toBe(false);
+    expect(fs.existsSync(path.join(repo, 'assets/big/model.bin'))).toBe(true);
   });
 
   it('a squash-merged branch counts as merged: its branch is deleted', async () => {

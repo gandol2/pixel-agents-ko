@@ -233,6 +233,71 @@ export function makeDirLink(source: string, target: string): void {
   fs.symlinkSync(source, target, process.platform === 'win32' ? 'junction' : 'dir');
 }
 
+/**
+ * `git worktree remove` of a linked worktree's folder: the one way a checkout
+ * is removed. On Windows git takes a junction (what `makeDirLink` and package
+ * managers make) for a plain folder and deletes what it points at — the main
+ * checkout's node_modules — so every junction is taken out first, and nothing
+ * is removed while one can't be. Put back when git refuses.
+ */
+export async function removeCheckout(
+  root: string,
+  folder: string,
+  { force }: { force: boolean },
+): Promise<GitResult> {
+  const args = ['worktree', 'remove', ...(force ? ['--force'] : []), folder];
+  if (process.platform !== 'win32') return git(root, args);
+
+  const taken: Array<{ link: string; target: string }> = [];
+  const putBack = (): void => {
+    for (const { link, target } of taken) {
+      try {
+        makeDirLink(target, link);
+      } catch {
+        // Best effort.
+      }
+    }
+  };
+  try {
+    for (const link of await junctionsIn(folder)) {
+      const target = fs.readlinkSync(link);
+      fs.unlinkSync(link);
+      taken.push({ link, target });
+    }
+  } catch (err) {
+    putBack();
+    return { ok: false, stdout: '', stderr: `couldn't take out a folder link: ${String(err)}` };
+  }
+  const removed = await git(root, args);
+  if (!removed.ok) putBack();
+  return removed;
+}
+
+/** The links to folders anywhere under `folder` (never followed), but for the
+ *  symlinks git tracks: those are part of the checkout, and git knows them. */
+async function junctionsIn(folder: string): Promise<string[]> {
+  const links: string[] = [];
+  const dirs = [folder];
+  for (let dir = dirs.pop(); dir !== undefined; dir = dirs.pop()) {
+    // Unreadable or gone: git can't delete through it either.
+    const entries = await fs.promises.readdir(dir, { withFileTypes: true }).catch(() => []);
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name);
+      if (entry.isSymbolicLink()) links.push(full);
+      else if (entry.isDirectory()) dirs.push(full);
+    }
+  }
+  if (links.length === 0) return links;
+  const index = await gitIn(folder, ['ls-files', '--stage', '-z']);
+  const tracked = new Set(
+    index.stdout
+      .split('\0')
+      .filter((line) => line.startsWith('120000 '))
+      .map((line) => path.join(folder, line.slice(line.indexOf('\t') + 1))),
+  );
+  return links.filter((link) => !tracked.has(link));
+}
+
 // ── A checkout's .git, read without git ─────────────────────
 
 /** What a checkout's `.git` says: a main checkout's directory, a linked
@@ -352,7 +417,8 @@ export async function listLinkedWorktrees(root: string): Promise<LinkedWorktree[
     if (!head) continue;
     const ref = lines.find((l) => l.startsWith('branch '))?.slice('branch '.length);
     all.push({
-      path: head.slice('worktree '.length),
+      // git prints forward slashes on Windows too: spelled as the rest of the server does.
+      path: path.normalize(head.slice('worktree '.length)),
       head: lines.find((l) => l.startsWith('HEAD '))?.slice('HEAD '.length) ?? '',
       ...(ref ? { branch: ref.replace(/^refs\/heads\//, '') } : {}),
       locked: lines.some((line) => line === 'locked' || line.startsWith('locked ')),

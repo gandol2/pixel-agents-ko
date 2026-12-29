@@ -128,7 +128,7 @@ describe("worktreeLocation, following the bundled provider's convention", () => 
     expect(worktreeConventionOf([{}, claudeProvider])).toBe(claudeProvider.worktrees);
     // The office follows it: our Worktrees share the CLI's folder.
     expect(worktreePathIn('/code/repo', 'foo')).toBe(
-      path.join('/code/repo', ...claudeProvider.worktrees!.folder, 'foo'),
+      path.resolve('/code/repo', ...claudeProvider.worktrees!.folder, 'foo'),
     );
   });
 
@@ -153,7 +153,7 @@ describe("worktreeLocation, following the bundled provider's convention", () => 
 
   it('builds a worktree folder and reads it back, strictly', () => {
     const folder = worktreePathIn('/code/repo', 'foo');
-    expect(folder).toBe(path.join('/code/repo', '.claude', 'worktrees', 'foo'));
+    expect(folder).toBe(path.resolve('/code/repo', '.claude', 'worktrees', 'foo'));
     expect(worktreeDirectoryOf(folder)).toEqual({
       directoryPath: path.resolve('/code/repo'),
       name: 'foo',
@@ -419,10 +419,10 @@ describe('reading the Directories for attribution', () => {
     let reads = 0;
     setAttributionDirectories(() => {
       reads++;
-      return [{ name: 'R', path: '/code/repo' }];
+      return [{ name: 'R', path: path.resolve('/code/repo') }];
     });
     const hashes = familyHashes([]);
-    const family = `${normalizeProjectPath('/code/repo')}--claude-worktrees-x`;
+    const family = `${normalizeProjectPath(path.resolve('/code/repo'))}--claude-worktrees-x`;
     for (let i = 0; i < 50; i++) {
       expect(isTrackedProjectDir(`/projects/other-${i}`, hashes)).toBe(false);
     }

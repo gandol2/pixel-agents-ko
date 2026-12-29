@@ -54,6 +54,9 @@ function scriptPath(): string {
 /** A user status line with every shell feature that must survive the wrap. */
 const USER_COMMAND = `bash ~/.claude/statusline.sh | sed 's/a/"b"/' && echo $COLUMNS`;
 
+/** Wrapping the user's own status line is refused on Windows (STATUSLINE_WINDOWS_CUSTOM_MESSAGE). */
+const itWraps = it.skipIf(process.platform === 'win32');
+
 describe('status line bridge installer', () => {
   beforeEach(() => {
     tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), 'pxl-statusline-'));
@@ -66,33 +69,36 @@ describe('status line bridge installer', () => {
     removeTempDir(tmpBase);
   });
 
-  it('wraps an existing status line, keeping its other fields, and restores it byte for byte', async () => {
-    writeSettings({
-      model: 'opus',
-      statusLine: { type: 'command', command: USER_COMMAND, padding: 2, refreshInterval: 5 },
-    });
+  itWraps(
+    'wraps an existing status line, keeping its other fields, and restores it byte for byte',
+    async () => {
+      writeSettings({
+        model: 'opus',
+        statusLine: { type: 'command', command: USER_COMMAND, padding: 2, refreshInterval: 5 },
+      });
 
-    await installStatusLineBridge(packageRoot);
+      await installStatusLineBridge(packageRoot);
 
-    const installed = statusLine()!;
-    expect(isStatusLineBridgeInstalled()).toBe(true);
-    expect(installed.command).toContain(scriptPath());
-    expect(installed.padding).toBe(2);
-    expect(installed.refreshInterval).toBe(5);
-    expect(wrappedStatusLineCommand(installed.command as string)).toBe(USER_COMMAND);
-    expect(fs.existsSync(scriptPath())).toBe(true);
-    expect(readSettings().model).toBe('opus');
+      const installed = statusLine()!;
+      expect(isStatusLineBridgeInstalled()).toBe(true);
+      expect(installed.command).toContain(scriptPath());
+      expect(installed.padding).toBe(2);
+      expect(installed.refreshInterval).toBe(5);
+      expect(wrappedStatusLineCommand(installed.command as string)).toBe(USER_COMMAND);
+      expect(fs.existsSync(scriptPath())).toBe(true);
+      expect(readSettings().model).toBe('opus');
 
-    await uninstallStatusLineBridge();
+      await uninstallStatusLineBridge();
 
-    expect(statusLine()).toEqual({
-      type: 'command',
-      command: USER_COMMAND,
-      padding: 2,
-      refreshInterval: 5,
-    });
-    expect(isStatusLineBridgeInstalled()).toBe(false);
-  });
+      expect(statusLine()).toEqual({
+        type: 'command',
+        command: USER_COMMAND,
+        padding: 2,
+        refreshInterval: 5,
+      });
+      expect(isStatusLineBridgeInstalled()).toBe(false);
+    },
+  );
 
   it('adds a bare bridge when there is no status line, and removes it on uninstall', async () => {
     writeSettings({ model: 'opus' });
@@ -105,7 +111,7 @@ describe('status line bridge installer', () => {
     expect(readSettings()).toEqual({ model: 'opus' });
   });
 
-  it('is idempotent: a second install writes nothing and never double-wraps', async () => {
+  itWraps('is idempotent: a second install writes nothing and never double-wraps', async () => {
     writeSettings({ statusLine: { type: 'command', command: USER_COMMAND } });
     await installStatusLineBridge(packageRoot);
     const once = fs.readFileSync(settingsPath(), 'utf-8');
@@ -173,7 +179,7 @@ describe('status line bridge installer', () => {
     expect(fs.readFileSync(settingsPath(), 'utf-8')).toBe(raw);
   });
 
-  it('leaves alone a status line someone replaced after us', async () => {
+  itWraps('leaves alone a status line someone replaced after us', async () => {
     writeSettings({ statusLine: { type: 'command', command: USER_COMMAND } });
     await installStatusLineBridge(packageRoot);
     const replaced = writeSettings({ statusLine: { type: 'command', command: 'echo theirs' } });
@@ -192,7 +198,7 @@ describe('status line bridge installer', () => {
     expect(fs.readFileSync(settingsPath(), 'utf-8')).toBe(raw);
   });
 
-  it('does not claim a lookalike script as ours', async () => {
+  itWraps('does not claim a lookalike script as ours', async () => {
     const lookalike = `node "${path.join(tmpBase, 'evil.pixel-agents', 'hooks', 'claude-statusline.js')}"`;
     writeSettings({ statusLine: { type: 'command', command: lookalike } });
 
@@ -212,7 +218,7 @@ describe('status line bridge installer', () => {
     expect(fs.existsSync(settingsPath() + SETTINGS_BACKUP_SUFFIX)).toBe(false);
   });
 
-  it("backs up the user's file before wrapping their status line", async () => {
+  itWraps("backs up the user's file before wrapping their status line", async () => {
     const raw = writeSettings({ statusLine: { type: 'command', command: USER_COMMAND } });
 
     await installStatusLineBridge(packageRoot);

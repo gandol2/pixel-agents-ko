@@ -10,6 +10,24 @@ import * as path from 'node:path';
  * folder directly in the temp dir, or something inside one.
  */
 
+/** How long a removal waits for a folder to be let go. */
+const REMOVE_WAIT_MS = 10_000;
+
+/** Remove `target`. Windows refuses a folder a process that was just killed (or a git still
+ *  finishing) runs in: tried again until it is let go. */
+function remove(target: string): void {
+  const deadline = Date.now() + REMOVE_WAIT_MS;
+  for (;;) {
+    try {
+      fs.rmSync(target, { recursive: true, force: true });
+      return;
+    } catch (err) {
+      if (process.platform !== 'win32' || Date.now() > deadline) throw err;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+    }
+  }
+}
+
 /** A `fs.mkdtempSync` folder name: a prefix, then six random characters. */
 const MKDTEMP_NAME = /^.+-[A-Za-z0-9]{6}$/;
 
@@ -38,7 +56,7 @@ export function removeTempDir(dir: string): void {
       `removeTempDir: refusing to remove ${dir} (not a mkdtemp folder directly in ${fs.realpathSync(os.tmpdir())})`,
     );
   }
-  fs.rmSync(target, { recursive: true, force: true });
+  remove(target);
 }
 
 /**
@@ -51,7 +69,7 @@ export function removeInTempDir(target: string): void {
   if (!root || root === resolved) {
     throw new Error(`removeInTempDir: refusing to remove ${target} (not inside a mkdtemp folder)`);
   }
-  fs.rmSync(resolved, { recursive: true, force: true });
+  remove(resolved);
 }
 
 /**
@@ -68,6 +86,6 @@ export function clearTestHome(...names: string[]): void {
     if (name.includes('/') || name.includes('\\') || name === '..' || name === '.') {
       throw new Error(`clearTestHome: ${name} is not a name in the home`);
     }
-    fs.rmSync(path.join(home, name), { recursive: true, force: true });
+    remove(path.join(home, name));
   }
 }

@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { DEFAULT_CHARACTER_PROFILES } from '../../core/src/defaultCharacterProfiles.js';
 import { AgentRuntime } from '../src/agentRuntime.js';
@@ -1082,6 +1082,9 @@ describe('clientMessageHandler: standalone terminal control plane', () => {
   });
 
   it('launchAgent applies the persisted Permission mode, not a per-launch field', () => {
+    // No claude on the PATH: Windows would run its claude.cmd through cmd.exe, in one argument.
+    vi.stubEnv('PATH', os.tmpdir());
+    onTestFinished(() => void vi.unstubAllEnvs());
     const { manager, spawnArgs } = workingPtyManager();
 
     // Nothing stored: the default, auto — and a stale client field cannot

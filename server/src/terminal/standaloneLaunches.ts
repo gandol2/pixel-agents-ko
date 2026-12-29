@@ -318,6 +318,9 @@ function joinOf(
       resolve(result);
     };
     const drew = () => {
+      // Windows' own console writes escape sequences before the program does:
+      // only something to see is the CLI drawing.
+      if (process.platform === 'win32' && !lastLines(output)) return;
       settle ??= setTimeout(() => done({ ok: true }), LAUNCH_JOIN_SETTLE_MS);
     };
     const limit = setTimeout(() => done(null), Math.max(0, withinMs));

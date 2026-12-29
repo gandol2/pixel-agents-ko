@@ -160,57 +160,63 @@ describe('PC shells over the Pixel Office MCP', () => {
     expect(h.pcShells.records()).toHaveLength(1);
   });
 
-  it('asks before closing a shell running a command, stops it with ctrl+c, closes when confirmed', async () => {
-    const agent = await h.launchAgent();
-    const id = (await call(agent.client, 'open_pc_shell', { furniture_uid: FRONT_PC }))
-      .shell_id as number;
+  // What runs in a shell is read with `ps`: Windows has none.
+  it.skipIf(process.platform === 'win32')(
+    'asks before closing a shell running a command, stops it with ctrl+c, closes when confirmed',
+    async () => {
+      const agent = await h.launchAgent();
+      const id = (await call(agent.client, 'open_pc_shell', { furniture_uid: FRONT_PC }))
+        .shell_id as number;
 
-    await call(agent.client, 'type_in_pc_shell', { shell_id: id, text: 'sleep 30' });
-    // `sleep` takes the terminal's foreground once the shell has started it.
-    await waitFor(async () => (await foregroundOf(h.ptyManager.get(id)!.pid))?.command, 'sleep');
-    expect((await call(agent.client, 'list_pc_shells')).shells).toMatchObject([
-      { shell_id: id, busy: true, command: 'sleep' },
-    ]);
+      await call(agent.client, 'type_in_pc_shell', { shell_id: id, text: 'sleep 30' });
+      // `sleep` takes the terminal's foreground once the shell has started it.
+      await waitFor(async () => (await foregroundOf(h.ptyManager.get(id)!.pid))?.command, 'sleep');
+      expect((await call(agent.client, 'list_pc_shells')).shells).toMatchObject([
+        { shell_id: id, busy: true, command: 'sleep' },
+      ]);
 
-    const refused = await h.callToolCaught(agent.client, 'close_pc_shell', { shell_id: id });
-    expect(refused.isError).toBe(true);
-    expect(refused.text).toContain('`sleep`');
-    expect(refused.text).toContain('confirmed: true');
-    expect(h.pcShells.has(id)).toBe(true);
+      const refused = await h.callToolCaught(agent.client, 'close_pc_shell', { shell_id: id });
+      expect(refused.isError).toBe(true);
+      expect(refused.text).toContain('`sleep`');
+      expect(refused.text).toContain('confirmed: true');
+      expect(h.pcShells.has(id)).toBe(true);
 
-    // ctrl+c stops it (a shell's key; never a Message's).
-    await call(agent.client, 'type_in_pc_shell', { shell_id: id, keys: ['ctrl+c'] });
-    await waitFor(
-      async () => (await foregroundOf(h.ptyManager.get(id)!.pid)) === null,
-      'the shell idle again',
-    );
-    const message = await h.callToolCaught(agent.client, 'send_message', {
-      to: [agent.id],
-      keys: ['ctrl+c'],
-      gist: 'stop',
-    });
-    expect(message.isError).toBe(true);
+      // ctrl+c stops it (a shell's key; never a Message's).
+      await call(agent.client, 'type_in_pc_shell', { shell_id: id, keys: ['ctrl+c'] });
+      await waitFor(
+        async () => (await foregroundOf(h.ptyManager.get(id)!.pid)) === null,
+        'the shell idle again',
+      );
+      const message = await h.callToolCaught(agent.client, 'send_message', {
+        to: [agent.id],
+        keys: ['ctrl+c'],
+        gist: 'stop',
+      });
+      expect(message.isError).toBe(true);
 
-    await call(agent.client, 'type_in_pc_shell', { shell_id: id, text: 'sleep 30' });
-    await waitFor(async () => (await foregroundOf(h.ptyManager.get(id)!.pid))?.command, 'sleep');
-    expect(await call(agent.client, 'close_pc_shell', { shell_id: id, confirmed: true })).toEqual({
-      shell_id: id,
-      closed: true,
-    });
-    await waitFor(() => shells.shells()?.length === 0, 'the office told it closed');
-    expect(h.pcShells.has(id)).toBe(false);
+      await call(agent.client, 'type_in_pc_shell', { shell_id: id, text: 'sleep 30' });
+      await waitFor(async () => (await foregroundOf(h.ptyManager.get(id)!.pid))?.command, 'sleep');
+      expect(await call(agent.client, 'close_pc_shell', { shell_id: id, confirmed: true })).toEqual(
+        {
+          shell_id: id,
+          closed: true,
+        },
+      );
+      await waitFor(() => shells.shells()?.length === 0, 'the office told it closed');
+      expect(h.pcShells.has(id)).toBe(false);
 
-    // Gone: every tool says so.
-    for (const [tool, args] of [
-      ['read_pc_shell', { shell_id: id }],
-      ['type_in_pc_shell', { shell_id: id, text: 'echo late' }],
-      ['close_pc_shell', { shell_id: id }],
-    ] as const) {
-      const reply = await h.callToolCaught(agent.client, tool, args);
-      expect(reply.isError, tool).toBe(true);
-      expect(reply.text).toContain(`no PC shell ${id}`);
-    }
-  });
+      // Gone: every tool says so.
+      for (const [tool, args] of [
+        ['read_pc_shell', { shell_id: id }],
+        ['type_in_pc_shell', { shell_id: id, text: 'echo late' }],
+        ['close_pc_shell', { shell_id: id }],
+      ] as const) {
+        const reply = await h.callToolCaught(agent.client, tool, args);
+        expect(reply.isError, tool).toBe(true);
+        expect(reply.text).toContain(`no PC shell ${id}`);
+      }
+    },
+  );
 
   it('the PC shells group at read-only: the agent may list and read shells, not open, type into or close one', async () => {
     const agent = await h.launchAgent();

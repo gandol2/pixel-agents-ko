@@ -73,7 +73,8 @@ async function until(check: () => boolean, timeoutMs = 2_000): Promise<void> {
   }
 }
 
-describe('PTY host', () => {
+// The PTY host (development only) listens on a Unix socket: Windows has none.
+describe.skipIf(process.platform === 'win32')('PTY host', () => {
   let dir: string;
   let socketPath: string;
   let host: PtyHost | null;

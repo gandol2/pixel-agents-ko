@@ -27,6 +27,7 @@ import {
   type LinkedWorktree,
   listLinkedWorktrees,
   porcelainPaths,
+  removeCheckout,
 } from './worktreeGit.js';
 import { folderSize } from './worktreeInspect.js';
 import {
@@ -214,12 +215,7 @@ export function removeCliWorktree(
     }
 
     if (linked.locked) await git(root, ['worktree', 'unlock', worktree.path]);
-    const removed = await git(root, [
-      'worktree',
-      'remove',
-      ...(files > 0 ? ['--force'] : []),
-      worktree.path,
-    ]);
+    const removed = await removeCheckout(root, worktree.path, { force: files > 0 });
     if (!removed.ok) {
       // Leave it as it was, the CLI's lock included.
       if (linked.locked) {

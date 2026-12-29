@@ -445,8 +445,9 @@ export const VISIT_WALK_ALLOWANCE_MS = 30_000;
 /** How long launch_agent waits for its agent to join before it says it didn't. */
 export const LAUNCH_JOIN_TIMEOUT_MS = 15_000;
 /** After an agent's CLI first draws, how long it must keep running to count as
- *  joined: a CLI that rejects its arguments prints why and exits at once. */
-export const LAUNCH_JOIN_SETTLE_MS = 500;
+ *  joined: a CLI that rejects its arguments prints why and exits at once (an exit
+ *  the terminal reports about a second late on Windows). */
+export const LAUNCH_JOIN_SETTLE_MS = process.platform === 'win32' ? 2_000 : 500;
 /** A Nickname is at most this long. */
 export const NICKNAME_MAX_LENGTH = 32;
 

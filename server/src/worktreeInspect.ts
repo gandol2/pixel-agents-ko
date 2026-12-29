@@ -155,37 +155,46 @@ async function uncommittedPaths(root: string, folder: string): Promise<string[] 
   ]);
   if (!status.ok) return null;
   const paths = porcelainPaths(status.stdout);
-  const links = new Set(ourLinks(root, folder, paths));
-  return paths.filter((p) => !links.has(p));
+  const linkOf = ourLinks(root, folder);
+  return paths.filter((p) => linkOf(p) === null);
 }
 
-/** Of `candidates` (paths relative to the Worktree), the ones that are links
- *  to the same path in the main checkout: the folders `create` linked in. */
-function ourLinks(root: string, folder: string, candidates: string[]): string[] {
-  const out: string[] = [];
-  for (const rel of candidates) {
-    const clean = rel.replace(/\/+$/, '');
-    const link = path.join(folder, clean);
+/** Which of our links a path (relative to the Worktree) is or lies in, or null:
+ *  a link to the same path in the main checkout, as `create` makes them. git
+ *  names the link itself, but on Windows every file seen through a junction. */
+function ourLinks(root: string, folder: string): (rel: string) => string | null {
+  const known = new Map<string, boolean>();
+  const isOurs = (rel: string): boolean => {
+    const link = path.join(folder, rel);
     try {
-      if (!fs.lstatSync(link).isSymbolicLink()) continue;
-      if (fs.realpathSync(link) !== fs.realpathSync(path.join(root, clean))) continue;
-      out.push(rel);
+      return (
+        fs.lstatSync(link).isSymbolicLink() &&
+        fs.realpathSync(link) === fs.realpathSync(path.join(root, rel))
+      );
     } catch {
       // A dangling link, or no such folder in the main checkout: not ours.
+      return false;
     }
-  }
-  return out;
+  };
+  return (candidate) => {
+    const segments = candidate.replace(/\/+$/, '').split('/');
+    for (let depth = 1; depth <= segments.length; depth++) {
+      const rel = segments.slice(0, depth).join('/');
+      let ours = known.get(rel);
+      if (ours === undefined) known.set(rel, (ours = isOurs(rel)));
+      if (ours) return rel;
+    }
+    return null;
+  };
 }
 
 /** The untracked links `create` made in the Worktree (relative paths). */
 export async function linksIn(root: string, folder: string): Promise<string[]> {
   const untracked = await gitIn(folder, ['ls-files', '-z', '--others', '--exclude-standard']);
   if (!untracked.ok) return [];
-  return ourLinks(
-    root,
-    folder,
-    untracked.stdout.split('\0').filter((p) => p.length > 0),
-  );
+  const paths = untracked.stdout.split('\0').filter((p) => p.length > 0);
+  const links = paths.map(ourLinks(root, folder)).filter((link) => link !== null);
+  return [...new Set(links)];
 }
 
 /** Each folder's size as last measured (or being measured): the list asks on

@@ -65,8 +65,15 @@ function addUserDirectory(name: string, dir: string): void {
 }
 
 /** What the shell says it is: its folder and whether a CLI session marker reached it. */
-const WHERE = `echo "WHERE:$(pwd):[\${CLAUDECODE}]"\r`;
-const WHERE_RE = /WHERE:(\/[^:\r\n]*):\[([^\]\r\n]*)\]/;
+const WINDOWS = process.platform === 'win32';
+const WHERE = WINDOWS
+  ? 'echo WHERE:%CD%:[%CLAUDECODE%]\r'
+  : `echo "WHERE:$(pwd):[\${CLAUDECODE}]"\r`;
+const WHERE_RE = WINDOWS
+  ? /WHERE:([A-Z]:\\[^:\r\n]*):\[([^\]\r\n]*)\]/i
+  : /WHERE:(\/[^:\r\n]*):\[([^\]\r\n]*)\]/;
+/** The marker, when the shell has none (cmd.exe leaves an unset variable as written). */
+const NO_MARKER = WINDOWS ? '%CLAUDECODE%' : '';
 
 let probe: ForegroundProbe | undefined;
 
@@ -106,9 +113,10 @@ describe('PC shells', () => {
     const [, cwd, marker] = await term.waitFor(WHERE_RE, 'where the shell is');
     expect(cwd).toBe(h.workspace);
     // Not handed the office's own CLI session markers.
-    expect(marker).toBe('');
-    // A login shell.
-    expect(fs.readFileSync(path.join(h.home, 'shell-args'), 'utf8').trim()).toBe('-l');
+    expect(marker).toBe(NO_MARKER);
+    // A login shell (Windows has none: cmd.exe).
+    if (!WINDOWS)
+      expect(fs.readFileSync(path.join(h.home, 'shell-args'), 'utf8').trim()).toBe('-l');
     term.close();
 
     // Announced: the piece, its furniture, its Directory.
@@ -258,29 +266,33 @@ describe('PC shells', () => {
     await waitFor(() => term.exited(), 'its process ended');
   });
 
-  it('the × on a shell running a command asks first, and closes on confirmation', async () => {
-    const other = await h.connectOffice();
-    const id = (await shells.open(FRONT_PC)).id as number;
-    const term = await shells.attach(id);
-    term.type('echo RUNNING; sleep 30\r');
-    await term.waitFor(/^RUNNING/m);
-    // `sleep` takes the terminal's foreground once the shell has started it.
-    await waitFor(async () => (await foregroundOf(h.ptyManager.get(id)!.pid))?.command, 'sleep');
+  // What runs in a shell is read with `ps`: Windows has none, and a shell there closes at once.
+  it.skipIf(WINDOWS)(
+    'the × on a shell running a command asks first, and closes on confirmation',
+    async () => {
+      const other = await h.connectOffice();
+      const id = (await shells.open(FRONT_PC)).id as number;
+      const term = await shells.attach(id);
+      term.type('echo RUNNING; sleep 30\r');
+      await term.waitFor(/^RUNNING/m);
+      // `sleep` takes the terminal's foreground once the shell has started it.
+      await waitFor(async () => (await foregroundOf(h.ptyManager.get(id)!.pid))?.command, 'sleep');
 
-    shells.close(id);
-    const question = await waitFor(
-      () => h.received.find((m) => m.type === 'pcShellCloseQuestion'),
-      'the question',
-    );
-    expect(question).toEqual({ type: 'pcShellCloseQuestion', id, command: 'sleep' });
-    // Asked only of the office that pressed it, and nothing closed.
-    expect(other.received.some((m) => m.type === 'pcShellCloseQuestion')).toBe(false);
-    expect(h.pcShells.has(id)).toBe(true);
+      shells.close(id);
+      const question = await waitFor(
+        () => h.received.find((m) => m.type === 'pcShellCloseQuestion'),
+        'the question',
+      );
+      expect(question).toEqual({ type: 'pcShellCloseQuestion', id, command: 'sleep' });
+      // Asked only of the office that pressed it, and nothing closed.
+      expect(other.received.some((m) => m.type === 'pcShellCloseQuestion')).toBe(false);
+      expect(h.pcShells.has(id)).toBe(true);
 
-    shells.close(id, { confirmed: true });
-    await waitFor(() => shells.shells()?.length === 0, 'the shell closed');
-    await waitFor(() => term.exited(), 'its process ended');
-  });
+      shells.close(id, { confirmed: true });
+      await waitFor(() => shells.shells()?.length === 0, 'the shell closed');
+      await waitFor(() => term.exited(), 'its process ended');
+    },
+  );
 
   it('a probe that cannot tell counts as running', async () => {
     probe = async () => ({});

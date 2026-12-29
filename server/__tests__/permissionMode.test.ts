@@ -77,9 +77,12 @@ describe('the permission mode (composed server, mock-claude in a PTY)', () => {
     );
   }
 
-  function startOf(sessionId: string): string[] {
-    const found = h.starts().find((s) => s.sessionId === sessionId);
-    if (!found) throw new Error(`no start for ${sessionId}`);
+  /** The CLI's start, once it has said so (it may run after the launch is answered). */
+  async function startOf(sessionId: string): Promise<string[]> {
+    const found = await waitFor(
+      () => h.starts().find((s) => s.sessionId === sessionId),
+      `the start of ${sessionId}`,
+    );
     return found.args;
   }
 
@@ -89,10 +92,10 @@ describe('the permission mode (composed server, mock-claude in a PTY)', () => {
       offeredPermissionModes: ['ask', 'auto', 'skip'],
     });
     const launched = await h.launchFromOffice();
-    expectLaunchedIn(startOf(launched.sessionId), 'auto');
+    expectLaunchedIn(await startOf(launched.sessionId), 'auto');
     h.send({ type: 'resumeConversation', sessionId: RESUMED, directoryPath: h.workspace });
     await waitFor(() => h.starts().find((s) => s.sessionId === RESUMED), 'the resume');
-    expectLaunchedIn(startOf(RESUMED), 'auto');
+    expectLaunchedIn(await startOf(RESUMED), 'auto');
   });
 
   for (const mode of ['ask', 'auto', 'skip'] as const) {
@@ -100,18 +103,18 @@ describe('the permission mode (composed server, mock-claude in a PTY)', () => {
       await choose(mode);
 
       const launched = await h.launchFromOffice();
-      expectLaunchedIn(startOf(launched.sessionId), mode);
+      expectLaunchedIn(await startOf(launched.sessionId), mode);
 
       h.send({ type: 'resumeConversation', sessionId: RESUMED, directoryPath: h.workspace });
       await waitFor(() => h.starts().find((s) => s.sessionId === RESUMED), 'the resume');
-      const resumed = startOf(RESUMED);
+      const resumed = await startOf(RESUMED);
       expect(resumed.slice(0, 2)).toEqual(['--resume', RESUMED]);
       expectLaunchedIn(resumed, mode);
 
       const client = await h.connectAs(launched);
       const reply = await h.callToolCaught(client, 'launch_agent', { directory: 'proj' });
       expect(reply.isError, reply.text).toBe(false);
-      expectLaunchedIn(startOf(reply.value!.session_id as string), mode);
+      expectLaunchedIn(await startOf(reply.value!.session_id as string), mode);
     });
   }
 
@@ -145,7 +148,7 @@ describe('the permission mode (composed server, mock-claude in a PTY)', () => {
           continue;
         }
         expect(reply.isError, `${mode}: ${reply.text}`).toBe(false);
-        const args = startOf(reply.value!.session_id as string);
+        const args = await startOf(reply.value!.session_id as string);
         if (mode === 'bypassPermissions') {
           expect(args).toContain(SKIP_FLAG);
           expect(args).not.toContain(MODE_FLAG);
@@ -186,7 +189,7 @@ describe('the permission mode (composed server, mock-claude in a PTY)', () => {
     expect(settings(viewer.received)).toMatchObject({ permissionMode: 'auto' });
     expect(h.received.some((m) => m.type === 'permissionModeUpdated')).toBe(false);
     const launched = await h.launchFromOffice();
-    expectLaunchedIn(startOf(launched.sessionId), 'auto');
+    expectLaunchedIn(await startOf(launched.sessionId), 'auto');
   });
 
   it('a mode that is none of the three is ignored', async () => {

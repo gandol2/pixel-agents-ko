@@ -40,6 +40,7 @@ import {
   lockedWorktreeOf,
   lockFolder,
   makeDirLink,
+  removeCheckout,
 } from './worktreeGit.js';
 import {
   commitsOfItsOwn,
@@ -251,8 +252,7 @@ export async function removeFolder(
       // Already gone.
     }
   }
-  const args = ['worktree', 'remove', ...(force ? ['--force'] : []), folder];
-  const removed = await git(root, args);
+  const removed = await removeCheckout(root, folder, { force });
   if (!removed.ok) {
     // git refuses up front (a change appeared) with the folder untouched; it
     // fails halfway (something held part of the folder) only after deleting
