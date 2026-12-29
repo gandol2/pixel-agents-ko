@@ -40,7 +40,7 @@ node dist/cli.js
 
 ### 비서 연결
 
-[ai-biseo](https://github.com/gandol2/ai-biseo)의 비서가 사무실의 Pixel Office MCP를 쓰게 합니다. 트레이의 `비서 연결`이 `%USERPROFILE%\.pixel-agents\secretary.json`에 주소와 키를 만들고, 서버는 요청마다 이 파일을 확인합니다. 설정의 Pixel Office MCP도 켜져 있어야 합니다.
+[ai-biseo](https://github.com/baruda-co-public/ai-biseo)의 비서가 사무실의 Pixel Office MCP를 쓰게 합니다. 트레이의 `비서 연결`이 `%USERPROFILE%\.pixel-agents\secretary.json`에 주소와 키를 만들고, 서버는 요청마다 이 파일을 확인합니다. 설정의 Pixel Office MCP도 켜져 있어야 합니다.
 
 - 되는 것: 에이전트 목록, 화면 읽기, 실행, 지시, 종료, 배치 보기와 수정
 - 안 되는 것: PC 셸, 폴더와 캐릭터 수정, 키 입력, 사용자 답을 기다리는 에이전트에게 글 보내기
