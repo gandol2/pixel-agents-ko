@@ -44,6 +44,7 @@ import { type AgentMcpAccess, OfficeMcp } from './officeMcp.js';
 import { handleOfficeMcpMessage } from './officeMcpMessages.js';
 import type { AgentLaunch, AgentLaunchOutcome, OfficeOperations } from './officeOperations.js';
 import { createPcShellOps, type McpPcShells } from './pcShellOps.js';
+import { SECRETARY_CALLER, SECRETARY_NAME } from './secretary.js';
 import type { OfficeTool } from './tool.js';
 import { createVisitOps } from './visitsOps.js';
 
@@ -123,6 +124,7 @@ export function composeOfficeMcp(surface: OfficeMcpSurface): OfficeMcpFeature {
   const { store } = facts;
 
   const agentName = (id: number): string => {
+    if (id === SECRETARY_CALLER) return SECRETARY_NAME;
     const agent = store.get(id);
     return (agent && agentLabel(agent)) ?? `agent ${id}`;
   };

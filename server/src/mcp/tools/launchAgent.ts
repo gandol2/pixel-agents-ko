@@ -5,6 +5,7 @@ import {
   MESSAGE_GIST_MAX_LENGTH,
   NICKNAME_MAX_LENGTH,
 } from '../../constants.js';
+import { SECRETARY_CALLER } from '../secretary.js';
 import { defineTool, ok, refuse } from '../tool.js';
 
 export const launchAgent = defineTool({
@@ -100,8 +101,12 @@ export const launchAgent = defineTool({
         firstMessage: args.first_message,
         model: args.model,
         permissionMode: args.permission_mode,
-        // The office walks the caller over to its new agent's seat.
-        launchedBy: { id: caller, ...(args.gist !== undefined ? { gist: args.gist } : {}) },
+        // The office walks the caller over to its new agent's seat (the secretary has no character).
+        ...(caller === SECRETARY_CALLER
+          ? {}
+          : {
+              launchedBy: { id: caller, ...(args.gist !== undefined ? { gist: args.gist } : {}) },
+            }),
       },
     });
     if (!result.ok) return refuse(result.reason);

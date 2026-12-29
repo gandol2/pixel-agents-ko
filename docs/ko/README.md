@@ -29,12 +29,21 @@ node dist/cli.js
 | 시작 폴더 바꾸기                 | 사무실의 기본 폴더입니다. 처음에는 이 폴더입니다                                                |
 | 별도 창으로 열기 (Edge)          | 주소창 없는 앱 창으로 엽니다                                                                    |
 | Windows 시작 시 자동 실행        | 로그인할 때 트레이에만 켜집니다                                                                 |
+| 비서 연결                        | 사무실 밖의 비서(`ai-biseo`)가 에이전트와 배치를 다루게 합니다. 다시 누르면 끊습니다            |
 | 업데이트                         | 최신 버전을 내려받아 다시 빌드하고 켭니다                                                       |
 
 설정, 바로가기, 로그는 `%USERPROFILE%\.pixel-agents\tray`에 저장됩니다. 코드는 `tray/`에 있습니다.
 
 - 영어로 보기: 주소 끝에 `lang=en`을 붙입니다(주소에 이미 `?`가 있으면 `&lang=en`). 한국어로 돌아올 때는 `lang=ko`입니다. 선택은 브라우저에 저장됩니다.
 - 새 버전 받기: `git pull` 후 `npm ci`와 `npm run build`를 다시 실행합니다.
+
+### 비서 연결
+
+[ai-biseo](https://github.com/gandol2/ai-biseo)의 비서가 사무실의 Pixel Office MCP를 쓰게 합니다. 트레이의 `비서 연결`이 `%USERPROFILE%\.pixel-agents\secretary.json`에 주소와 키를 만들고, 서버는 요청마다 이 파일을 확인합니다. 설정의 Pixel Office MCP도 켜져 있어야 합니다.
+
+- 되는 것: 에이전트 목록, 화면 읽기, 실행, 지시, 종료, 배치 보기와 수정
+- 안 되는 것: PC 셸, 폴더와 캐릭터 수정, 키 입력, 사용자 답을 기다리는 에이전트에게 글 보내기
+- 코드: `server/src/mcp/secretary.ts`
 
 ## 번역 방식
 

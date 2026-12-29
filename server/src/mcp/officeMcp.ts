@@ -55,6 +55,12 @@ import { isProcessRunning } from '../processAlive.js';
 import { tutorialMcpInstructions } from '../tutorial/tutorialCopy.js';
 import { OFFICE_MCP_DISCLOSURE, OFFICE_MCP_HEADLINE, OFFICE_MCP_SUMMARY } from './consentCopy.js';
 import type { OfficeCapabilities, OfficeOperations } from './officeOperations.js';
+import {
+  isSecretaryToken,
+  SECRETARY_CALLER,
+  SECRETARY_INSTRUCTIONS,
+  SECRETARY_TOOLS,
+} from './secretary.js';
 import type { OfficeTool, ToolContext } from './tool.js';
 import {
   groupStatusLevel,
@@ -338,7 +344,8 @@ export class OfficeMcp implements AgentMcpAccess {
     if (request.headers.origin !== undefined) return { refused: 'Browser requests are refused.' };
     const header = request.headers.authorization;
     const token = typeof header === 'string' && header.startsWith('Bearer ') ? header.slice(7) : '';
-    const caller = this.agentOfToken.get(token);
+    const caller =
+      this.agentOfToken.get(token) ?? (isSecretaryToken(token) ? SECRETARY_CALLER : undefined);
     if (caller === undefined) {
       return {
         refused:
@@ -350,7 +357,7 @@ export class OfficeMcp implements AgentMcpAccess {
       this.revokeAll();
       return { refused: 'The Pixel Office MCP is turned off in Pixel Agents settings.' };
     }
-    if (!this.office.agents.hasAgent(caller)) {
+    if (caller !== SECRETARY_CALLER && !this.office.agents.hasAgent(caller)) {
       this.revoke(caller);
       return { refused: 'The agent this token was minted for has left the office.' };
     }
@@ -413,10 +420,15 @@ export class OfficeMcp implements AgentMcpAccess {
   /** An MCP server for one request, its tools bound to `caller`: only the
    *  tools that are on under `settings`. */
   private serverFor(caller: number, settings: ToolSettings): McpServer {
+    const secretary = caller === SECRETARY_CALLER;
     const server = new McpServer(
       { name: OFFICE_MCP_SERVER_NAME, version: process.env.PIXEL_AGENTS_VERSION ?? '0.0.0' },
       // The tutorial's first message is only its skill's command: this is the fallback.
-      { instructions: tutorialMcpInstructions(this.provider.skills) },
+      {
+        instructions: secretary
+          ? SECRETARY_INSTRUCTIONS
+          : tutorialMcpInstructions(this.provider.skills),
+      },
     );
     // Every tool registered here uses only capabilities this office supplies (toolsFor).
     const ctx: ToolContext = {
@@ -425,7 +437,7 @@ export class OfficeMcp implements AgentMcpAccess {
       target: (agentId) => agentId ?? caller,
     };
     for (const tool of this.tools) {
-      if (!toolOn(tool, settings)) continue;
+      if (!toolOn(tool, settings) || (secretary && !SECRETARY_TOOLS.has(tool.name))) continue;
       server.registerTool(
         tool.name,
         {

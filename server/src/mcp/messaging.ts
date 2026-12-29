@@ -40,6 +40,7 @@ import type {
   SessionRoute,
 } from './officeOperations.js';
 import { noAgentReason } from './officeOperations.js';
+import { SECRETARY_CALLER } from './secretary.js';
 
 /** How a surface checks a Message before it is typed, and again before its Enter. */
 export interface DeliveryGuard {
@@ -106,6 +107,15 @@ export function turnGuard(
       return agent ? promptOpenReason(agent) : noAgentReason(id);
     },
   };
+}
+
+/** Why the secretary may not type `content` into `agent` now, or null: what waits
+ *  for the user is the user's to answer, and typed text could answer it. */
+function secretaryRefusal(agent: AgentState, content: MessageContent): string | null {
+  if (!('text' in content)) return 'The secretary cannot press keys: leave prompts to the user.';
+  const status = statusOf(agent);
+  if (status === 'done' || status === 'active') return null;
+  return `Agent ${agent.id} is waiting for its user (${status}), and typed text could answer that prompt. Tell the user to answer it in the office, or send once list_agents shows agent ${agent.id} done or active.`;
 }
 
 /** Why an agent's terminal can't be read or typed into. */
@@ -215,6 +225,8 @@ export function createMessaging(
       };
     }
     return oneAtATime(id, async () => {
+      const kept = from === SECRETARY_CALLER ? secretaryRefusal(agent, content) : null;
+      if (kept) return refused(kept);
       const checked = await guard.check(id, content);
       if (!checked.ok) return refused(checked.reason);
       const write = (bytes: string) => terminals.write(id, bytes);
@@ -238,7 +250,9 @@ export function createMessaging(
       if (!content.submit) return { id, delivered: true };
       // Its own write, after the paste has landed: see MESSAGE_SUBMIT_DELAY_MS.
       await pause(MESSAGE_SUBMIT_DELAY_MS);
-      const notNow = guard.beforeSubmit(id);
+      const notNow =
+        guard.beforeSubmit(id) ??
+        (from === SECRETARY_CALLER ? secretaryRefusal(agent, content) : null);
       if (notNow) {
         return refused(`Your text was typed into agent ${id}'s input but not submitted: ${notNow}`);
       }

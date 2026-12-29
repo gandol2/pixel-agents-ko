@@ -7,6 +7,7 @@ using System.Drawing;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
+using System.Security.Cryptography;
 using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -166,6 +167,8 @@ class TrayApp : ApplicationContext
     static readonly string Root = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
     static readonly string DataDir = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".pixel-agents", "tray");
+    /// <summary>비서의 접속 키. 서버(server/src/mcp/secretary.ts)와 ai-biseo가 읽는다.</summary>
+    static readonly string SecretaryFile = Path.Combine(Path.GetDirectoryName(DataDir), "secretary.json");
     static readonly string LogFile = Path.Combine(DataDir, "server.log");
     static readonly string SettingsFile = Path.Combine(DataDir, "settings.txt");
     static readonly string ShortcutsFile = Path.Combine(DataDir, "menu.txt");
@@ -185,6 +188,7 @@ class TrayApp : ApplicationContext
     readonly ToolStripMenuItem folderItem;
     readonly ToolStripMenuItem windowItem;
     readonly ToolStripMenuItem autoStartItem;
+    readonly ToolStripMenuItem secretaryItem;
     readonly ToolStripMenuItem updateItem;
 
     OfficeServer server;
@@ -209,13 +213,14 @@ class TrayApp : ApplicationContext
         folderItem = Item("시작 폴더 바꾸기...", ChooseFolder);
         windowItem = Item("별도 창으로 열기 (Edge)", ToggleWindow);
         autoStartItem = Item("Windows 시작 시 자동 실행", ToggleAutoStart);
+        secretaryItem = Item("비서 연결", ToggleSecretary);
         updateItem = Item("업데이트...", Update);
 
         menu.Items.AddRange(new ToolStripItem[] {
             status, new ToolStripSeparator(),
             openItem, copyItem, shortcuts, new ToolStripSeparator(),
             restartItem, stopItem, Item("로그 보기", ShowLog), new ToolStripSeparator(),
-            folderItem, windowItem, autoStartItem, updateItem, new ToolStripSeparator(),
+            folderItem, windowItem, autoStartItem, secretaryItem, updateItem, new ToolStripSeparator(),
             Item("종료", Quit),
         });
         menu.Opening += delegate { RefreshMenu(); };
@@ -265,6 +270,7 @@ class TrayApp : ApplicationContext
     {
         if (s != server) return;
         RefreshMenu();
+        Try(delegate { if (File.Exists(SecretaryFile)) ConnectSecretary(); }); // 포트가 바뀌었을 수 있다.
         if (!openWhenReady) return;
         openWhenReady = false;
         Try(OpenOffice);
@@ -378,6 +384,40 @@ class TrayApp : ApplicationContext
         }
     }
 
+    // ── 비서 연결: 사무실 밖의 비서(ai-biseo)가 쓸 접속 키를 만들고 지운다 ──
+
+    void ToggleSecretary()
+    {
+        if (File.Exists(SecretaryFile))
+        {
+            File.Delete(SecretaryFile);
+            icon.ShowBalloonTip(5000, Title, "비서 연결을 끊었습니다.", ToolTipIcon.Info);
+            return;
+        }
+        if (server == null || server.Url == null)
+        {
+            Warn("서버가 켜진 뒤에 다시 누르세요.");
+            return;
+        }
+        if (MessageBox.Show(
+            "비서(ai-biseo)가 사무실 에이전트를 실행, 지시, 종료하고 배치를 바꿀 수 있게 합니다.\n"
+            + "이 PC에서 내 계정으로 실행되는 프로그램은 접속 키를 읽을 수 있습니다.\n\n연결할까요?",
+            Title, MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
+        ConnectSecretary();
+        icon.ShowBalloonTip(5000, Title, "비서를 연결했습니다. Paseo의 비서 폴더에서 새 세션을 여세요.", ToolTipIcon.Info);
+    }
+
+    /// <summary>지금 켜진 서버의 주소와 새 키를 적는다. 비서는 요청할 때마다 다시 읽는다.</summary>
+    void ConnectSecretary()
+    {
+        byte[] key = new byte[32];
+        using (RandomNumberGenerator random = RandomNumberGenerator.Create()) random.GetBytes(key);
+        string token = BitConverter.ToString(key).Replace("-", "").ToLowerInvariant();
+        int port = new Uri(server.Url).Port;
+        File.WriteAllText(SecretaryFile,
+            "{ \"url\": \"http://127.0.0.1:" + port + "/mcp\", \"token\": \"" + token + "\" }\n");
+    }
+
     void Update()
     {
         if (!ConfirmStop("서버를 끄고 업데이트할까요?")) return;
@@ -450,6 +490,7 @@ class TrayApp : ApplicationContext
         folderItem.ToolTipText = StartFolder();
         windowItem.Checked = IsOn("window");
         autoStartItem.Checked = IsAutoStart();
+        secretaryItem.Checked = File.Exists(SecretaryFile);
         FillShortcuts();
     }
 
