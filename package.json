@@ -105,6 +105,7 @@
     "asyncapi:validate": "node scripts/validate-asyncapi.mjs",
     "check-types": "tsc --noEmit && tsc --noEmit -p server/tsconfig.test.json",
     "prepare": "husky",
+    "tray": "node tray/build.mjs",
     "lint": "eslint adapters/vscode server core e2e && cd webview-ui && eslint .",
     "lint:fix": "eslint adapters/vscode server core e2e --fix && cd webview-ui && eslint . --fix",
     "import-tileset": "tsx scripts/import-tileset-cli.ts",

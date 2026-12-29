@@ -24,6 +24,7 @@ allure-results/
 allure-report/
 
 # Build artifacts
+PixelAgents*.exe
 *.vsix
 *.map
 
