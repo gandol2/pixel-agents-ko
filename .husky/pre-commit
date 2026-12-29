@@ -40,5 +40,7 @@ fi
 
 echo "✅ No secrets detected"
 
+node scripts/ko/bump.mjs
+
 echo "🎨 Formatting staged files..."
 npm exec -- lint-staged

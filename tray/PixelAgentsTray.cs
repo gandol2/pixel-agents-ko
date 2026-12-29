@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Management;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
@@ -120,6 +121,23 @@ class OfficeServer
         catch (Exception) { }
     }
 
+    /// <summary>사무실에서 켠 에이전트나 셸이 있는지. 알 수 없으면 있다고 본다.</summary>
+    public bool HasWork()
+    {
+        try
+        {
+            using (ManagementObjectSearcher search = new ManagementObjectSearcher(
+                "SELECT Name FROM Win32_Process WHERE ParentProcessId = " + process.Id))
+            using (ManagementObjectCollection children = search.Get())
+            {
+                foreach (ManagementBaseObject child in children)
+                    if (!string.Equals(child["Name"] as string, "conhost.exe", StringComparison.OrdinalIgnoreCase)) return true;
+            }
+            return false;
+        }
+        catch (Exception) { return true; }
+    }
+
     void OnLine(object sender, DataReceivedEventArgs e)
     {
         if (e.Data == null) return;
@@ -163,6 +181,11 @@ class TrayApp : ApplicationContext
     const string Title = "Pixel Agents";
     const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     const string RunName = "PixelAgentsKo";
+    const int UpdateCheckMs = 2 * 60 * 1000;
+    // tray/update.mjs --check의 종료 코드
+    const int UpdateReady = 10;
+    const int UpdateDirty = 11;
+    const int UpdateOffline = 12;
 
     static readonly string Root = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
     static readonly string DataDir = Path.Combine(
@@ -170,6 +193,7 @@ class TrayApp : ApplicationContext
     /// <summary>비서의 접속 키. 서버(server/src/mcp/secretary.ts)와 ai-biseo가 읽는다.</summary>
     static readonly string SecretaryFile = Path.Combine(Path.GetDirectoryName(DataDir), "secretary.json");
     static readonly string LogFile = Path.Combine(DataDir, "server.log");
+    static readonly string UpdateLogFile = Path.Combine(DataDir, "update.log");
     static readonly string SettingsFile = Path.Combine(DataDir, "settings.txt");
     static readonly string ShortcutsFile = Path.Combine(DataDir, "menu.txt");
 
@@ -189,12 +213,17 @@ class TrayApp : ApplicationContext
     readonly ToolStripMenuItem windowItem;
     readonly ToolStripMenuItem autoStartItem;
     readonly ToolStripMenuItem secretaryItem;
+    readonly ToolStripMenuItem autoUpdateItem;
     readonly ToolStripMenuItem updateItem;
+    readonly System.Windows.Forms.Timer updateTimer = new System.Windows.Forms.Timer();
 
     OfficeServer server;
     /// <summary>끄거나 업데이트하는 중. 그동안 다른 명령을 받지 않는다.</summary>
     bool busy;
     bool openWhenReady;
+    bool checking;
+    /// <summary>새 버전이 있지만 미루는 이유. 없으면 null.</summary>
+    string updateWaiting;
 
     public TrayApp(EventWaitHandle open, bool openAtStart)
     {
@@ -214,13 +243,15 @@ class TrayApp : ApplicationContext
         windowItem = Item("별도 창으로 열기 (Edge)", ToggleWindow);
         autoStartItem = Item("Windows 시작 시 자동 실행", ToggleAutoStart);
         secretaryItem = Item("비서 연결", ToggleSecretary);
-        updateItem = Item("업데이트...", Update);
+        autoUpdateItem = Item("자동 업데이트", ToggleAutoUpdate);
+        updateItem = Item("업데이트 확인", delegate { CheckUpdate(true); });
 
         menu.Items.AddRange(new ToolStripItem[] {
             status, new ToolStripSeparator(),
             openItem, copyItem, shortcuts, new ToolStripSeparator(),
             restartItem, stopItem, Item("로그 보기", ShowLog), new ToolStripSeparator(),
-            folderItem, windowItem, autoStartItem, secretaryItem, updateItem, new ToolStripSeparator(),
+            folderItem, windowItem, autoStartItem, secretaryItem, new ToolStripSeparator(),
+            autoUpdateItem, updateItem, new ToolStripSeparator(),
             Item("종료", Quit),
         });
         menu.Opening += delegate { RefreshMenu(); };
@@ -241,6 +272,9 @@ class TrayApp : ApplicationContext
 
         openWhenReady = openAtStart;
         StartServer();
+        updateTimer.Interval = UpdateCheckMs;
+        updateTimer.Tick += delegate { CheckUpdate(false); };
+        updateTimer.Start();
     }
 
     // ── 서버 ──
@@ -418,20 +452,102 @@ class TrayApp : ApplicationContext
             "{ \"url\": \"http://127.0.0.1:" + port + "/mcp\", \"token\": \"" + token + "\" }\n");
     }
 
-    void Update()
+    // ── 업데이트: 새 커밋이 있으면 tray/update.mjs로 다시 빌드한다 ──
+
+    void ToggleAutoUpdate()
     {
-        if (!ConfirmStop("서버를 끄고 업데이트할까요?")) return;
-        if (server == null && MessageBox.Show("최신 버전을 내려받아 다시 빌드할까요?", Title,
-            MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
-        StopThen(RunUpdate);
+        Save("autoupdate", IsAutoUpdate() ? "off" : "on");
+        updateWaiting = null;
+        CheckUpdate(false);
     }
 
+    bool IsAutoUpdate()
+    {
+        return !settings.ContainsKey("autoupdate") || IsOn("autoupdate");
+    }
+
+    /// <summary>
+    /// 새 커밋이 있으면 업데이트한다. 자동일 때는 사무실에서 실행 중인 것이 없을 때만 하고,
+    /// 메뉴에서 눌렀을 때(manual)는 결과를 알리고 끝낼 것이 있으면 묻는다.
+    /// </summary>
+    void CheckUpdate(bool manual)
+    {
+        OfficeServer current = server;
+        if (checking || busy) return;
+        if (!manual && (!IsAutoUpdate() || current == null || current.Url == null)) return;
+        checking = true;
+        RefreshMenu();
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            int code = -1;
+            bool working = false;
+            try
+            {
+                ProcessStartInfo info = new ProcessStartInfo("node", "tray\\update.mjs --check" + (manual ? " --retry" : ""));
+                info.WorkingDirectory = Root;
+                info.UseShellExecute = false;
+                info.CreateNoWindow = true;
+                using (Process check = Process.Start(info))
+                {
+                    check.WaitForExit();
+                    code = check.ExitCode;
+                }
+                if (code == UpdateReady || code == UpdateDirty) working = current != null && current.HasWork();
+            }
+            catch (Exception) { } // 자동이면 다음 차례에 다시 본다.
+            OnUi(delegate
+            {
+                checking = false;
+                updateWaiting = code == UpdateDirty ? "커밋하지 않은 변경이 있음"
+                    : code == UpdateReady && working ? "에이전트가 끝나면 시작" : null;
+                RefreshMenu();
+                if (busy || server != current) return;
+                bool go = manual ? AskUpdate(code, working) : code == UpdateReady && !working && IsAutoUpdate();
+                if (!go) return;
+                if (manual) icon.ShowBalloonTip(5000, Title, "새 버전으로 업데이트합니다. 1분쯤 걸리고, 끝나면 사무실이 다시 켜집니다.", ToolTipIcon.Info);
+                StopThen(RunUpdate);
+            });
+        });
+    }
+
+    /// <summary>직접 확인한 결과를 알리고, 업데이트할지 정한다.</summary>
+    bool AskUpdate(int code, bool working)
+    {
+        if (code == 0)
+        {
+            icon.ShowBalloonTip(5000, Title, "최신 버전입니다. (v" + Version() + ")", ToolTipIcon.Info);
+            return false;
+        }
+        if (code == UpdateOffline)
+        {
+            icon.ShowBalloonTip(5000, Title, "GitHub에 연결하지 못해 새 버전을 확인하지 못했습니다.", ToolTipIcon.Warning);
+            return false;
+        }
+        if (code != UpdateReady && code != UpdateDirty)
+        {
+            Warn("업데이트를 확인하지 못했습니다. Node.js와 Git이 설치되어 있는지 확인하세요.");
+            return false;
+        }
+        if (code == UpdateDirty && MessageBox.Show(
+            "커밋하지 않은 변경이 있습니다. 그 변경도 넣어 업데이트할까요?",
+            Title, MessageBoxButtons.OKCancel, MessageBoxIcon.Question,
+            MessageBoxDefaultButton.Button2) != DialogResult.OK) return false;
+        return !working || ConfirmStop("지금 업데이트할까요?");
+    }
+
+    static string Version()
+    {
+        try { return Regex.Match(File.ReadAllText(Path.Combine(Root, "package.json")), "\"version\": \"([^\"]+)\"").Groups[1].Value; }
+        catch (IOException) { return "?"; }
+    }
+
+    /// <summary>창 없이 빌드하고 출력을 update.log에 남긴다.</summary>
     void RunUpdate()
     {
         DateTime before = File.GetLastWriteTimeUtc(Application.ExecutablePath);
         ProcessStartInfo info = new ProcessStartInfo("cmd.exe",
-            "/s /c \"title Pixel Agents 업데이트 && git pull --ff-only && npm ci && npm run build && npm run tray"
-            + " || (echo. & echo 업데이트하지 못했습니다. 위의 메시지를 확인하세요. & pause & exit /b 1)\"");
+            "/s /c \"node tray\\update.mjs > \"" + UpdateLogFile + "\" 2>&1\"");
+        info.CreateNoWindow = true;
         info.WorkingDirectory = Root;
         info.UseShellExecute = false;
         Process update = new Process();
@@ -445,10 +561,12 @@ class TrayApp : ApplicationContext
                 string exe = Application.ExecutablePath;
                 if (update.ExitCode == 0 && File.Exists(exe) && File.GetLastWriteTimeUtc(exe) != before)
                 {
-                    Process.Start(exe, "--updated");
+                    Process.Start(exe, "--updated --background");
                     Close();
                     return;
                 }
+                if (update.ExitCode != 0)
+                    icon.ShowBalloonTip(5000, Title, "업데이트하지 못해 이전 버전으로 계속합니다. 원인은 " + UpdateLogFile + "에 있습니다.", ToolTipIcon.Warning);
                 StartServer();
             });
         };
@@ -470,6 +588,7 @@ class TrayApp : ApplicationContext
 
     void Close()
     {
+        updateTimer.Stop();
         openWait.Unregister(null);
         icon.Visible = false;
         ExitThread();
@@ -478,7 +597,7 @@ class TrayApp : ApplicationContext
     void RefreshMenu()
     {
         bool ready = server != null && server.Url != null;
-        string text = busy ? "처리 중..." : ready ? "실행 중 · 포트 " + new Uri(server.Url).Port : server != null ? "시작하는 중..." : "중지됨";
+        string text = busy ? "처리 중..." : ready ? "실행 중 · v" + Version() + " · 포트 " + new Uri(server.Url).Port : server != null ? "시작하는 중..." : "중지됨";
         status.Text = text;
         icon.Text = Title + " (" + text + ")";
         openItem.Enabled = !busy;
@@ -486,11 +605,15 @@ class TrayApp : ApplicationContext
         restartItem.Text = server == null ? "서버 시작" : "서버 다시 시작";
         restartItem.Enabled = !busy;
         stopItem.Enabled = server != null && !busy;
-        folderItem.Enabled = updateItem.Enabled = !busy;
+        folderItem.Enabled = !busy;
+        updateItem.Enabled = !busy && !checking;
+        updateItem.Text = checking ? "업데이트 확인 중..." : "업데이트 확인";
         folderItem.ToolTipText = StartFolder();
         windowItem.Checked = IsOn("window");
         autoStartItem.Checked = IsAutoStart();
         secretaryItem.Checked = File.Exists(SecretaryFile);
+        autoUpdateItem.Checked = IsAutoUpdate();
+        autoUpdateItem.Text = updateWaiting == null ? "자동 업데이트" : "자동 업데이트 (대기: " + updateWaiting + ")";
         FillShortcuts();
     }
 
@@ -619,6 +742,7 @@ class TrayApp : ApplicationContext
     {
         if (disposing)
         {
+            updateTimer.Dispose();
             icon.Dispose();
             menu.Dispose();
             ui.Dispose();

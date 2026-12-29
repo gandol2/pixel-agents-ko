@@ -35,6 +35,7 @@ try {
       `/win32manifest:${path.join(root, 'tray', 'app.manifest')}`,
       '/r:System.dll',
       '/r:System.Drawing.dll',
+      '/r:System.Management.dll',
       '/r:System.Windows.Forms.dll',
       path.join(root, 'tray', 'PixelAgentsTray.cs'),
     ],

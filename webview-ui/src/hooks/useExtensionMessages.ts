@@ -197,6 +197,9 @@ function saveAgentSeats(os: OfficeState): void {
   transport.send({ type: 'saveAgentSeats', seats: os.getPersistableSeats() });
 }
 
+/** The version this page was loaded with ('' until the server says). */
+let loadedVersion = '';
+
 export function useExtensionMessages(
   getOfficeState: () => OfficeState,
   onLayoutLoaded?: (layout: OfficeLayout) => void,
@@ -887,7 +890,12 @@ export function useExtensionMessages(
         }
         setDiscordInviteState(parseDiscordInvite(msg.discordInvite));
         if (typeof msg.extensionVersion === 'string') {
-          setExtensionVersion(msg.extensionVersion as string);
+          const version = msg.extensionVersion as string;
+          // The server came back as another version (the tray's auto-update):
+          // this page is still the old one, so load the new one.
+          if (loadedVersion && version && version !== loadedVersion) window.location.reload();
+          loadedVersion = version;
+          setExtensionVersion(version);
         }
       } else if (msg.type === 'hooksStatus') {
         // The status itself (settings/hooksStatusStore.ts); the consent queue stays here.

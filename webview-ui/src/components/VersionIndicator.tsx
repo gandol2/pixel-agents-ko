@@ -119,7 +119,7 @@ export function VersionIndicator({
           transition: `opacity 200ms, ${RIDE_ABOVE_RADIO}`,
         }}
       >
-        <PixelText text={`v${currentMajorMinor}`} scale={3} />
+        <PixelText text={`v${currentVersion}`} scale={3} />
       </div>
     </>
   );
