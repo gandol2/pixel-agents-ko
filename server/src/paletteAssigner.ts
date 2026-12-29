@@ -10,6 +10,8 @@ import { chooseLook } from '../../core/src/paletteUtils.js';
 import type { AgentStateStore } from './agentStateStore.js';
 import { getCharacterProfiles } from './characterProfilesStore.js';
 import { readConfig } from './configPersistence.js';
+import { conversationLook } from './conversations.js';
+import { sameFolder } from './pathKey.js';
 import type { AgentState } from './types.js';
 
 /**
@@ -41,12 +43,41 @@ function directoryDefaults(): Set<number> {
   return reserved;
 }
 
+/**
+ * Give a session the office did not start (adopted) its look and Nickname:
+ * those stay the same when the office restarts or the session is adopted again.
+ * First match wins: the character it wore before when that is one of its
+ * Directory's defaults, a Directory default no one wears, the character it wore
+ * before, a random one. A character someone else wears by now is not taken back.
+ */
+export function assignAdoptedLook(
+  agent: AgentState,
+  store: AgentStateStore,
+  directoryPath: string | undefined,
+): void {
+  const remembered = conversationLook(agent.sessionId);
+  agent.nickname ??= remembered?.nickname;
+  const cfg = readConfig();
+  const directory =
+    directoryPath === undefined
+      ? undefined
+      : [...cfg.directories, ...(cfg.hostDirectoryDefaults ?? [])].find((d) =>
+          sameFolder(d.path, directoryPath),
+        );
+  const worn = new Set([...store.values()].map((existing) => existing.palette));
+  const free = (palette: number) => palette < getPaletteCount() && !worn.has(palette);
+  const defaults = directory?.characters ?? [];
+  const before = remembered && free(remembered.palette) ? remembered.palette : undefined;
+  const keep = before !== undefined && (defaults.includes(before) || !defaults.some(free));
+  assignPaletteIfNeeded(agent, store, { picked: keep ? before : undefined, directory });
+}
+
 /** What a launch asks of a new agent's look. */
 export interface LaunchLook {
   /** A character picked from the roster (a palette index). */
   picked?: number;
   /** The Directory launched into: its default characters. */
-  directory?: Directory;
+  directory?: Pick<Directory, 'characters' | 'characterOrder'>;
 }
 
 /**

@@ -74,6 +74,21 @@ export function listedDirectoryPath(directoryPath: string): string {
   return currentDirectories().find((d) => sameFolder(d.path, directoryPath))?.path ?? directoryPath;
 }
 
+/** The Directory an adopted session runs in itself (not in a worktree of it):
+ *  by its cwd when known, else by its project dir's name. */
+export function directoryRunIn(
+  cwd: string | undefined,
+  projectDir: string | undefined,
+): AttributionDirectory | undefined {
+  const directories = currentDirectories();
+  if (cwd) return directories.find((d) => sameFolder(d.path, cwd));
+  if (!projectDir) return undefined;
+  const filedAs = path.basename(projectDir);
+  return directories.find((d) =>
+    directorySpellings(d.path).some((spelling) => projectDirNameOf(spelling) === filedAs),
+  );
+}
+
 /** The Directory and worktree an adopted session belongs to by location:
  *  its cwd when known, else its project dir. Null = no Directory's worktree. */
 export function worktreeAttribution(

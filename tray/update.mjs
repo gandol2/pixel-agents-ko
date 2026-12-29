@@ -18,6 +18,8 @@ const root = path.resolve(import.meta.dirname, '..');
 const dist = path.join(root, 'dist');
 const dataDir = path.join(homedir(), '.pixel-agents', 'tray');
 const backup = path.join(dataDir, 'dist-backup');
+// 빌드하는 동안만 있다. 그사이에 켜진 트레이는 이 프로세스가 끝나기를 기다린다.
+const runningFile = path.join(dataDir, 'update-running.txt');
 const failedFile = path.join(dataDir, 'update-failed.txt');
 // 빌드 결과와 함께 두어, dist나 node_modules를 지우면 기록도 사라지게 한다.
 const builtFile = path.join(dist, 'built-commit');
@@ -112,4 +114,14 @@ function update() {
   return 0;
 }
 
-process.exitCode = process.argv.includes('--check') ? check() : update();
+if (process.argv.includes('--check')) {
+  process.exitCode = check();
+} else {
+  fs.mkdirSync(dataDir, { recursive: true });
+  fs.writeFileSync(runningFile, String(process.pid));
+  try {
+    process.exitCode = update();
+  } finally {
+    fs.rmSync(runningFile, { force: true });
+  }
+}

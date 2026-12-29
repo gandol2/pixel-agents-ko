@@ -8,6 +8,7 @@ import type { HookProvider } from '../../../core/src/provider.js';
 import { agentNicknameChangedMessage } from '../agentMessages.js';
 import type { AgentStateStore } from '../agentStateStore.js';
 import { getCharacterProfiles } from '../characterProfilesStore.js';
+import { recordConversationLooks } from '../conversations.js';
 import { hasPromotedBackgroundAgent } from '../teamUtils.js';
 import { nicknameProblem } from '../terminal/launchAsks.js';
 import type { AgentState } from '../types.js';
@@ -122,6 +123,8 @@ export function createAgentsView(
       const nickname = asked.trim();
       agent.nickname = nickname;
       store.persist();
+      // Kept with its conversation, so an adopted one has it again after a restart.
+      recordConversationLooks(store, { [id]: {} });
       store.broadcast({ ...agentNicknameChangedMessage(id, nickname) });
       return { ok: true, nickname };
     },

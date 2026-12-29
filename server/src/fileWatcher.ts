@@ -46,13 +46,14 @@ import {
 } from './constants.js';
 import { clearContextUsage, seedContextUsage } from './contextUsage.js';
 import type { DismissalTracker } from './dismissalTracker.js';
-import { assignPaletteIfNeeded } from './paletteAssigner.js';
+import { assignAdoptedLook, assignPaletteIfNeeded } from './paletteAssigner.js';
 import { pathsMatch } from './pathKey.js';
 import type { SubagentWatch } from './subagentWatch.js';
 import { cancelPermissionTimer, cancelWaitingTimer, clearAgentActivity } from './timerManager.js';
 import { getHookProvider, processTranscriptLine } from './transcriptParser.js';
 import type { AgentState } from './types.js';
 import {
+  directoryRunIn,
   familyHashes,
   isWorktreeFamilyDir,
   seedWorktreeFamilyDirs,
@@ -1094,6 +1095,7 @@ export function adoptExternalSessionFromHook(
     const projectDir = path.dirname(transcriptPath);
     const directoryName =
       directoryNameResolver?.({ cwd, projectDir }) ??
+      directoryRunIn(cwd, projectDir)?.name ??
       directoryNameFromProjectDir(path.basename(projectDir));
 
     adoptExternalSession(
@@ -1126,9 +1128,11 @@ export function adoptExternalSessionFromHook(
     // Hooks-only provider (OpenCode, Copilot): no transcript file, all state from hooks
     const id = nextAgentIdRef.current++;
     const located = worktreeAttribution(cwd, undefined);
+    const directory = directoryRunIn(cwd, undefined);
     const directoryName =
       located?.directoryName ??
       directoryNameResolver?.({ cwd }) ??
+      directory?.name ??
       (cwd ? path.basename(cwd) : undefined);
     const agent = createAgentState({
       id,
@@ -1143,7 +1147,7 @@ export function adoptExternalSessionFromHook(
       worktree: located?.worktree,
       cwd: cwd || undefined,
     });
-    assignPaletteIfNeeded(agent, agents);
+    assignAdoptedLook(agent, agents, directory?.path);
     agents.set(id, agent);
     persistAgents();
     if (debug) {
@@ -1208,6 +1212,7 @@ function adoptExternalSession(
   const fileOffset = initialReadOffset(jsonlFile);
   // In a Directory's worktree: the Directory's agent, wearing the worktree.
   const located = worktreeAttribution(cwd, projectDir);
+  const directory = located ? undefined : directoryRunIn(cwd, projectDir);
   const agent = createAgentState({
     id,
     sessionId: path.basename(jsonlFile, '.jsonl'),
@@ -1216,11 +1221,11 @@ function adoptExternalSession(
     jsonlFile,
     fileOffset,
     lastDataAt: Date.now(),
-    directoryName: located?.directoryName ?? directoryName,
+    directoryName: located?.directoryName ?? directoryName ?? directory?.name,
     worktree: located?.worktree,
   });
 
-  assignPaletteIfNeeded(agent, agents);
+  assignAdoptedLook(agent, agents, directory?.path);
   agents.set(id, agent);
   persistAgents();
 
@@ -1537,6 +1542,7 @@ function scanGlobalProjectDirs(
 
       const directoryName =
         directoryNameResolver?.({ projectDir: dirPath }) ??
+        directoryRunIn(undefined, dirPath)?.name ??
         directoryNameFromProjectDir(path.basename(dirPath));
       knownJsonlFiles.add(file);
       console.log(

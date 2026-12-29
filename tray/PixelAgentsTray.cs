@@ -194,6 +194,11 @@ class TrayApp : ApplicationContext
     static readonly string SecretaryFile = Path.Combine(Path.GetDirectoryName(DataDir), "secretary.json");
     static readonly string LogFile = Path.Combine(DataDir, "server.log");
     static readonly string UpdateLogFile = Path.Combine(DataDir, "update.log");
+    /// <summary>빌드 중인 tray/update.mjs의 프로세스 번호</summary>
+    static readonly string UpdateRunningFile = Path.Combine(DataDir, "update-running.txt");
+    /// <summary>지금 dist가 어느 커밋의 빌드인지. 업데이트가 끝날 때 마지막으로 쓴다.</summary>
+    static readonly string BuiltFile = Path.Combine(Root, "dist", "built-commit");
+    static readonly DateTime StartedExe = File.GetLastWriteTimeUtc(Application.ExecutablePath);
     static readonly string SettingsFile = Path.Combine(DataDir, "settings.txt");
     static readonly string ShortcutsFile = Path.Combine(DataDir, "menu.txt");
 
@@ -220,6 +225,9 @@ class TrayApp : ApplicationContext
     OfficeServer server;
     /// <summary>끄거나 업데이트하는 중. 그동안 다른 명령을 받지 않는다.</summary>
     bool busy;
+    bool updating;
+    /// <summary>켜져 있는 서버의 빌드. 디스크의 빌드와 다르면 다시 켜야 한다.</summary>
+    string serverBuild = "";
     bool openWhenReady;
     bool checking;
     /// <summary>새 버전이 있지만 미루는 이유. 없으면 null.</summary>
@@ -271,7 +279,10 @@ class TrayApp : ApplicationContext
         }, null, Timeout.Infinite, false);
 
         openWhenReady = openAtStart;
-        StartServer();
+        // 업데이트하는 중에 껐다 켰으면 빌드가 끝난 뒤에 켠다. 지금 켜면 이전 빌드로 계속 돈다.
+        Process running = RunningUpdate();
+        if (running == null) StartServer();
+        else WaitForUpdate(running, false);
         updateTimer.Interval = UpdateCheckMs;
         updateTimer.Tick += delegate { CheckUpdate(false); };
         updateTimer.Start();
@@ -291,6 +302,7 @@ class TrayApp : ApplicationContext
         next.Ready += delegate(OfficeServer s) { OnUi(delegate { OnReady(s); }); };
         next.Exited += delegate(OfficeServer s) { OnUi(delegate { OnExited(s); }); };
         server = next;
+        serverBuild = Read(BuiltFile);
         try { next.Start(StartFolder()); }
         catch (Exception e)
         {
@@ -481,6 +493,7 @@ class TrayApp : ApplicationContext
         {
             int code = -1;
             bool working = false;
+            bool stale = false;
             try
             {
                 ProcessStartInfo info = new ProcessStartInfo("node", "tray\\update.mjs --check" + (manual ? " --retry" : ""));
@@ -492,19 +505,28 @@ class TrayApp : ApplicationContext
                     check.WaitForExit();
                     code = check.ExitCode;
                 }
-                if (code == UpdateReady || code == UpdateDirty) working = current != null && current.HasWork();
+                // 새로 받을 것은 없어도 디스크의 빌드가 켜져 있는 서버보다 새것일 수 있다.
+                string built = Read(BuiltFile);
+                stale = code != UpdateReady && current != null && built != "" && built != serverBuild;
+                if (code == UpdateReady || code == UpdateDirty || stale) working = current != null && current.HasWork();
             }
             catch (Exception) { } // 자동이면 다음 차례에 다시 본다.
             OnUi(delegate
             {
                 checking = false;
                 updateWaiting = code == UpdateDirty ? "커밋하지 않은 변경이 있음"
-                    : code == UpdateReady && working ? "에이전트가 끝나면 시작" : null;
+                    : (code == UpdateReady || stale) && working ? "에이전트가 끝나면 시작" : null;
                 RefreshMenu();
                 if (busy || server != current) return;
+                if (stale && (manual ? !working || ConfirmStop("새 버전으로 다시 시작할까요?") : !working && IsAutoUpdate()))
+                {
+                    StopThen(StartNewBuild);
+                    return;
+                }
+                if (stale && manual) return;
                 bool go = manual ? AskUpdate(code, working) : code == UpdateReady && !working && IsAutoUpdate();
                 if (!go) return;
-                if (manual) icon.ShowBalloonTip(5000, Title, "새 버전으로 업데이트합니다. 1분쯤 걸리고, 끝나면 사무실이 다시 켜집니다.", ToolTipIcon.Info);
+                icon.ShowBalloonTip(5000, Title, "새 버전으로 업데이트합니다. 1분쯤 걸리고, 끝나면 사무실이 저절로 다시 켜집니다. 끄지 말고 기다려 주세요.", ToolTipIcon.Info);
                 StopThen(RunUpdate);
             });
         });
@@ -544,7 +566,6 @@ class TrayApp : ApplicationContext
     /// <summary>창 없이 빌드하고 출력을 update.log에 남긴다.</summary>
     void RunUpdate()
     {
-        DateTime before = File.GetLastWriteTimeUtc(Application.ExecutablePath);
         ProcessStartInfo info = new ProcessStartInfo("cmd.exe",
             "/s /c \"node tray\\update.mjs > \"" + UpdateLogFile + "\" 2>&1\"");
         info.CreateNoWindow = true;
@@ -552,37 +573,75 @@ class TrayApp : ApplicationContext
         info.UseShellExecute = false;
         Process update = new Process();
         update.StartInfo = info;
-        update.EnableRaisingEvents = true;
-        update.Exited += delegate
-        {
-            OnUi(delegate
-            {
-                busy = false;
-                string exe = Application.ExecutablePath;
-                if (update.ExitCode == 0 && File.Exists(exe) && File.GetLastWriteTimeUtc(exe) != before)
-                {
-                    Process.Start(exe, "--updated --background");
-                    Close();
-                    return;
-                }
-                if (update.ExitCode != 0)
-                    icon.ShowBalloonTip(5000, Title, "업데이트하지 못해 이전 버전으로 계속합니다. 원인은 " + UpdateLogFile + "에 있습니다.", ToolTipIcon.Warning);
-                StartServer();
-            });
-        };
-        busy = true;
         try { update.Start(); }
         catch
         {
-            busy = false;
             StartServer();
             throw;
         }
-        finally { RefreshMenu(); }
+        WaitForUpdate(update, true);
+    }
+
+    /// <summary>업데이트가 끝나면 서버를 켠다. mine: 이 프로그램이 시작한 업데이트라 결과를 알 수 있다.</summary>
+    void WaitForUpdate(Process update, bool mine)
+    {
+        busy = true;
+        updating = true;
+        RefreshMenu();
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            update.WaitForExit();
+            bool failed = mine && update.ExitCode != 0;
+            OnUi(delegate
+            {
+                busy = false;
+                updating = false;
+                if (failed)
+                    icon.ShowBalloonTip(5000, Title, "업데이트하지 못해 이전 버전으로 계속합니다. 원인은 " + UpdateLogFile + "에 있습니다.", ToolTipIcon.Warning);
+                Try(StartNewBuild);
+            });
+        });
+    }
+
+    /// <summary>서버를 켠다. 이 프로그램도 새로 만들어졌으면 새 프로그램이 대신 켠다.</summary>
+    void StartNewBuild()
+    {
+        string exe = Application.ExecutablePath;
+        if (File.Exists(exe) && File.GetLastWriteTimeUtc(exe) != StartedExe)
+        {
+            Process.Start(exe, openWhenReady ? "--updated" : "--updated --background");
+            Close();
+            return;
+        }
+        StartServer();
+    }
+
+    /// <summary>지금 빌드 중인 업데이트. 없으면 null.</summary>
+    static Process RunningUpdate()
+    {
+        try
+        {
+            Process update = Process.GetProcessById(int.Parse(Read(UpdateRunningFile)));
+            // 번호는 다른 프로그램이 다시 쓸 수 있으니, 파일을 쓴 node인지 본다.
+            if (update.ProcessName == "node" && update.StartTime.ToUniversalTime() <= File.GetLastWriteTimeUtc(UpdateRunningFile)) return update;
+        }
+        catch (Exception) { }
+        return null;
+    }
+
+    static string Read(string file)
+    {
+        try { return File.ReadAllText(file).Trim(); }
+        catch (IOException) { return ""; }
+        catch (UnauthorizedAccessException) { return ""; }
     }
 
     void Quit()
     {
+        if (updating && MessageBox.Show(
+            "업데이트하는 중입니다. 끝나면 사무실이 저절로 다시 켜집니다.\n그래도 종료할까요?",
+            Title, MessageBoxButtons.OKCancel, MessageBoxIcon.Question,
+            MessageBoxDefaultButton.Button2) != DialogResult.OK) return;
         if (ConfirmStop("Pixel Agents를 종료할까요?")) StopThen(Close);
     }
 
@@ -597,7 +656,7 @@ class TrayApp : ApplicationContext
     void RefreshMenu()
     {
         bool ready = server != null && server.Url != null;
-        string text = busy ? "처리 중..." : ready ? "실행 중 · v" + Version() + " · 포트 " + new Uri(server.Url).Port : server != null ? "시작하는 중..." : "중지됨";
+        string text = updating ? "업데이트 중... 끝나면 다시 켜집니다" : busy ? "처리 중..." : ready ? "실행 중 · v" + Version() + " · 포트 " + new Uri(server.Url).Port : server != null ? "시작하는 중..." : "중지됨";
         status.Text = text;
         icon.Text = Title + " (" + text + ")";
         openItem.Enabled = !busy;
