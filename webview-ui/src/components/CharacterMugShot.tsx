@@ -1,6 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 
 import {
+  GHOST_MUGSHOT_DROP_ROWS,
   MUGSHOT_CROP_LEFT_COL,
   MUGSHOT_CROP_SIDE_PX,
   MUGSHOT_CROP_TOP_ROW,
@@ -65,7 +66,8 @@ export function CharacterMugShot({
     canvas.height = side;
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, side, side);
-    ctx.drawImage(full, MUGSHOT_CROP_LEFT_COL * zoom, cropTop * zoom, side, side, 0, 0, side, side);
+    const top = cropTop + (ghost ? GHOST_MUGSHOT_DROP_ROWS : 0);
+    ctx.drawImage(full, MUGSHOT_CROP_LEFT_COL * zoom, top * zoom, side, side, 0, 0, side, side);
   }, [palette, repeat, ghost, zoom, cropTop, facing, sprites]);
 
   return (

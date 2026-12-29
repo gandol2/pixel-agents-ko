@@ -1032,5 +1032,6 @@ export const GHOST_MIX_LIGHT = '#ffffff';
 export const GHOST_EYE = '#1c1830';
 export const GHOST_PAGE = '#fff6d8';
 export const GHOST_PAGE_LINE = '#8a7a58';
-/** Its glow's alpha, a two-digit hex suffix. */
-export const GHOST_GLOW_ALPHA = '70';
+export const GHOST_BLUSH = '#ff8fa8';
+/** How many rows lower a mug shot crops a ghost, whose face sits low in its frame. */
+export const GHOST_MUGSHOT_DROP_ROWS = 4;
