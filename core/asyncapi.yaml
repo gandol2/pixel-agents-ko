@@ -3622,6 +3622,9 @@ components:
           type: integer
         seatId:
           type: [string, 'null']
+        moved:
+          type: boolean
+          description: The user just sent the agent to this seat by hand.
 
     Directory:
       description: |

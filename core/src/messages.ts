@@ -1023,6 +1023,7 @@ export interface SeatAssignment {
   palette: number;
   repeat: number;
   seatId: string | null;
+  moved?: boolean;
 }
 
 export interface SaveLayout {

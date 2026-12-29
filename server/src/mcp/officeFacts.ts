@@ -14,6 +14,7 @@ import {
   type WalkGrid,
   walkGrid,
 } from '../../../core/src/layout/index.js';
+import { heldSeat } from '../../../core/src/layout/standingSpot.js';
 import type { HookProvider } from '../../../core/src/provider.js';
 import type { AgentStateStore } from '../agentStateStore.js';
 import { catalogOf, type OfficePlaceFacts } from '../officeFacts.js';
@@ -64,7 +65,7 @@ export function officeSnapshot(facts: OfficeFacts): OfficeSnapshot {
   const seats = seatsOf(layout, catalog);
   const saved = facts.seats();
   const seatOf = (agentId: number): string | undefined =>
-    saved[String(agentId)]?.seatId ?? facts.store.get(agentId)?.seatId;
+    heldSeat(saved[String(agentId)]?.seatId ?? facts.store.get(agentId)?.seatId);
   const holders = new Map<string, number>();
   for (const [id] of facts.store) {
     const seatId = seatOf(id);

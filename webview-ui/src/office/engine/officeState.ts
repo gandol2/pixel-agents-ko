@@ -1,8 +1,13 @@
 import { planDeskEquipment } from '../../../../core/src/layout/deskEquipment.js';
+import { parseStandingSpot } from '../../../../core/src/layout/standingSpot.js';
 import { findPath, getWalkableTiles, isWalkable } from '../../../../core/src/layout/tileMap.js';
 import { spotBeside } from '../../../../core/src/layout/visitSpot.js';
 import { pairWorkstations } from '../../../../core/src/layout/workstations.js';
-import type { AgentWorktree, LayoutBuildout } from '../../../../core/src/messages.js';
+import type {
+  AgentWorktree,
+  LayoutBuildout,
+  SeatAssignment,
+} from '../../../../core/src/messages.js';
 import { chooseLook } from '../../../../core/src/paletteUtils.js';
 import {
   CHARACTER_HIT_HALF_WIDTH,
@@ -54,12 +59,13 @@ import { advanceMatrixEffect, startMatrixEffect } from './matrixEffectState.js';
 import { createPet, updatePet } from './petEntity.js';
 import { PiecesController } from './piecesController.js';
 import { anchorTile, closestFreeSeat } from './seatPlacement.js';
+import { standOn, updateStanding } from './serverSeats.js';
 import { VisitsController } from './visitsController.js';
 
 /** Whether a character sits in a chair: helpers stand by their lead, and a
  *  departing character is leaving. */
 function takesSeat(ch: Character): boolean {
-  return !ch.isSubagent && ch.matrixEffect !== 'despawn';
+  return !ch.isSubagent && !ch.standing && ch.matrixEffect !== 'despawn';
 }
 
 type Tile = { col: number; row: number };
@@ -681,10 +687,11 @@ export class OfficeState {
         seatId = preferredSeatId;
       }
     }
-    if (!seatId && anchorAt) {
+    const standAt = parseStandingSpot(preferredSeatId);
+    if (!seatId && !standAt && anchorAt) {
       seatId = this.closestSeatChoice(anchorAt.col, anchorAt.row);
     }
-    if (!seatId) {
+    if (!seatId && !standAt) {
       seatId = this.findFreeSeat(directoryName);
     }
 
@@ -695,7 +702,8 @@ export class OfficeState {
       ch = createCharacter(id, palette, seatId, seat, repeat);
     } else {
       // No seats — teammates spawn beside their anchor, others at a random walkable tile
-      let spawn = anchorAt ? this.closestFreeWalkableTile(anchorAt.col, anchorAt.row) : null;
+      let spawn =
+        standAt ?? (anchorAt ? this.closestFreeWalkableTile(anchorAt.col, anchorAt.row) : null);
       if (!spawn) {
         spawn =
           this.walkableTiles.length > 0
@@ -707,6 +715,7 @@ export class OfficeState {
       ch.y = spawn.row * TILE_SIZE + TILE_SIZE / 2;
       ch.tileCol = spawn.col;
       ch.tileRow = spawn.row;
+      if (standAt) standOn(ch, standAt);
     }
 
     if (directoryName) {
@@ -968,6 +977,8 @@ export class OfficeState {
     if (seatId !== undefined && seatId !== ch.seatId) {
       const seat = this.seats.get(seatId);
       if (seat && !seat.assigned) this.reassignSeat(agentId, seatId);
+      const standAt = parseStandingSpot(seatId);
+      if (standAt && !ch.seatId) standOn(ch, standAt);
     }
   }
 
@@ -1016,6 +1027,7 @@ export class OfficeState {
     if (!seat || seat.assigned) return;
     seat.assigned = true;
     ch.seatId = seatId;
+    ch.standing = undefined;
     this.rebuildFurnitureInstances();
     // Pathfind to new seat (unblock own seat tile for this query)
     const path = this.withOwnSeatUnblocked(ch, () =>
@@ -1647,6 +1659,8 @@ export class OfficeState {
           this.tileMap,
           this.blockedTiles,
         );
+      } else if (ch.standing && !ch.errands?.length) {
+        updateStanding(ch, dt, this.tileMap, this.blockedTiles);
       } else if (!this.visits.step(ch, dt)) {
         // On no errand: the usual FSM. Temporarily unblock own seat so
         // character can pathfind to it
@@ -1700,15 +1714,13 @@ export class OfficeState {
   /** The `saveAgentSeats` payload: palette, hue and seat for every agent worth
    *  restoring. Sub-agents are excluded because they are derived state the
    *  runtime re-materializes, and the greeter never reaches here at all —
-   *  it is not in `characters`. */
-  getPersistableSeats(): Record<
-    number,
-    { palette: number; repeat: number; seatId: string | null }
-  > {
-    const seats: Record<number, { palette: number; repeat: number; seatId: string | null }> = {};
+   *  it is not in `characters`. `movedId` = the agent the user just sent to its seat. */
+  getPersistableSeats(movedId?: number): Record<number, SeatAssignment> {
+    const seats: Record<number, SeatAssignment> = {};
     for (const ch of this.characters.values()) {
       if (ch.isSubagent) continue;
       seats[ch.id] = { palette: ch.palette, repeat: ch.repeat, seatId: ch.seatId };
+      if (ch.id === movedId) seats[ch.id].moved = true;
     }
     return seats;
   }

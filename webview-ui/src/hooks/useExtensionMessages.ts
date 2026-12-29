@@ -31,6 +31,7 @@ import {
   staleAgentIds,
 } from '../office/engine/existingAgents.js';
 import type { OfficeState } from '../office/engine/officeState.js';
+import { leaveSeatsForSnapshot } from '../office/engine/serverSeats.js';
 import { setFloorSprites } from '../office/floorTiles.js';
 import { buildDynamicCatalog } from '../office/layout/furnitureCatalog.js';
 import { migrateLayoutColors } from '../office/layout/layoutSerializer.js';
@@ -492,7 +493,7 @@ export function useExtensionMessages(
             id,
             palette,
             repeat,
-            undefined,
+            msg.seatId as string | undefined,
             undefined,
             parentCh?.directoryName,
             teammateParentId,
@@ -563,6 +564,7 @@ export function useExtensionMessages(
           noteDirectoryName(directoryNames[id]);
           if (isHeadlessAgent(externalAgents[id], runsTerminals)) headlessAgents[id] = true;
         }
+        leaveSeatsForSnapshot(os, meta, directoryNames);
         // Order-independent restore: add agents now if the layout (and its seats)
         // is already built, otherwise buffer them for the next layoutLoaded.
         // Depending on layoutLoaded always arriving last stranded restored agents

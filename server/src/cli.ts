@@ -34,7 +34,6 @@ import {
 } from './constants.js';
 import { listDirectoryLocations, shownHostDirectories } from './directories.js';
 import { ExternalAssets } from './externalAssets.js';
-import { FileStateAdapter } from './fileStateAdapter.js';
 import { hostDirectory } from './hostDirectory.js';
 import { readLayoutFromFile, writeLayoutToFile } from './layoutPersistence.js';
 import { composeOfficeMcp, type OfficeMcpFeature } from './mcp/composeOfficeMcp.js';
@@ -46,6 +45,7 @@ import {
   hookProviderById,
   hookProviders,
 } from './providers/index.js';
+import { SeatingStateAdapter } from './seating/seatingStateAdapter.js';
 import { PixelAgentsServer } from './server.js';
 import { ptyAgentTerminals } from './terminal/agentTerminals.js';
 import { StandalonePcShells } from './terminal/pcShells.js';
@@ -329,7 +329,7 @@ async function main(): Promise<void> {
 
   // ── Store + adapter (shared settings + standalone-scoped agents/seats) ──
   const store = new AgentStateStore();
-  const adapter = new FileStateAdapter({ namespace: 'standalone' });
+  const adapter = new SeatingStateAdapter({ namespace: 'standalone' });
   store.setAdapter(adapter);
   // This process holds the Worktrees its agents run in (before the reattach
   // below adds any), so another Pixel Agents process never retires them.
@@ -435,6 +435,8 @@ async function main(): Promise<void> {
       broadcast: (message) => store.broadcast({ ...message }),
       providers: hookProviders,
     });
+    // Who sits where: decided here, once, for every office (seating/).
+    adapter.seatAgents({ store, places, shellPieces: () => pcShells.inUseMessage().uids });
     const terminals = ptyAgentTerminals(ptyManager);
     // An agent whose response broke midway is told to go on (autoResume.ts).
     const autoResume = new AutoResume({ store, provider: claudeProvider, terminals });

@@ -234,7 +234,7 @@ A named, coloured region of tiles. Areas exist so directories can be mapped to t
 _Avoid_: zone, region, room (what people call an Area; accept it in requests, don't make it a separate thing)
 
 **Area mapping**:
-The assignment of a directory to one or more areas. Many directories may share an area. Agents launched into a directory prefer seats inside any of its areas.
+The assignment of a directory to one or more areas. Many directories may share an area. Agents launched into a directory sit inside its areas, and stand there when every seat is taken; a directory with no mapping has the area of its own name, if there is one.
 
 **Buildout**:
 How an agent's layout edit appears in an open office: its character walks to the spot and works there while the new floor, walls and furniture appear one by one outward from it; what the edit removed dissolves in matrix rain. Only a show: the layout is already saved, and an office opened afterwards just shows the result.
