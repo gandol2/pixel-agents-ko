@@ -213,19 +213,19 @@ describe('hovering a piece (mouse)', () => {
     assert.equal(heard, 2);
   });
 
-  test("names the agent working there: Nickname, else 잡상인 and its character's name", () => {
+  test("names the agent working there: Nickname, else 유령 and its character's name", () => {
     const os = office();
     os.pieces.setCharacterName((palette) => (palette === 0 ? 'Byte' : undefined));
     os.addAgent(1, 0, 0, 'chair', true, 'webapp');
     os.setAgentActive(1, true);
     os.pieces.hoverAt(...at(5, 3), OFFICE);
     const line = () => os.pieces.hovered(OFFICE)?.view.label?.line;
-    assert.equal(line(), '👤 잡상인 Byte works here');
+    assert.equal(line(), '👻 유령 Byte works here');
     os.characters.get(1)!.nickname = 'Scout';
     assert.equal(line(), 'Scout works here');
     os.characters.get(1)!.nickname = undefined;
     os.pieces.setCharacterName(() => undefined);
-    assert.equal(line(), '👤 잡상인 works here');
+    assert.equal(line(), '👻 유령 works here');
     assert.deepEqual(os.pieces.hovered(OFFICE)?.view.click, { kind: 'agentTerminal', agentId: 1 });
   });
 });
@@ -238,7 +238,7 @@ describe("an idle agent's desk", () => {
     os.setAgentActive(1, false);
     os.pieces.hoverAt(...at(5, 3), OFFICE);
     const view = os.pieces.hovered(OFFICE)?.view;
-    assert.equal(view?.label?.line, '👤 잡상인 Byte works here');
+    assert.equal(view?.label?.line, '👻 유령 Byte works here');
     assert.equal(view?.state, null);
     assert.equal(view?.click?.kind, 'newPanel');
     // Its agent gone, the desk is free again.

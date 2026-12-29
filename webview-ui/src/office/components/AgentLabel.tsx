@@ -14,8 +14,8 @@ import {
   CONTEXT_GAUGE_GAP_PX,
   CONTEXT_GAUGE_HEIGHT_PX,
   CONTEXT_GAUGE_WIDTH_PX,
-  DRIFTER_MARK,
-  DRIFTER_MARK_FILTER,
+  NAMELESS_MARK,
+  NAMELESS_MARK_FILTER,
   TEAM_LEAD_COLOR,
   TEAM_ROLE_COLOR,
 } from '../../constants.js';
@@ -33,14 +33,14 @@ const DOT_COLOR = {
   attention: 'var(--color-status-permission)',
 } as const;
 
-/** A part of the origin line. The drifter's mark is an emoji that comes in the
+/** A part of the origin line. The nameless's mark is an emoji that comes in the
  *  system font's own colours: greyed, so it reads as a plain silhouette. */
 function OriginPart({ text }: { text: string }) {
-  if (!text.startsWith(DRIFTER_MARK)) return text;
+  if (!text.startsWith(NAMELESS_MARK)) return text;
   return (
     <>
-      <span style={{ filter: DRIFTER_MARK_FILTER }}>{DRIFTER_MARK}</span>
-      {text.slice(DRIFTER_MARK.length)}
+      <span style={{ filter: NAMELESS_MARK_FILTER }}>{NAMELESS_MARK}</span>
+      {text.slice(NAMELESS_MARK.length)}
     </>
   );
 }

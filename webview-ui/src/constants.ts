@@ -1019,7 +1019,7 @@ export const MESSAGE_DIALOG_MAX_SHOWN = 3;
 /** A Message's words type out in at most this long, however many there are. */
 export const MESSAGE_DIALOG_TYPE_MAX_MS = 1200;
 
-/** The mark a drifter's name starts with (the translated text's own first character).
+/** The mark a nameless's name starts with (the translated text's own first character).
  *  Greyed on the label: a mid grey still shows on the dark panel. */
-export const DRIFTER_MARK = '👤';
-export const DRIFTER_MARK_FILTER = 'grayscale(1) brightness(1.5)';
+export const NAMELESS_MARK = '👻';
+export const NAMELESS_MARK_FILTER = 'grayscale(1) brightness(1.5)';

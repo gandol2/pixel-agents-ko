@@ -55,8 +55,8 @@ export interface AgentLabelFacts {
   /** The glossary's status; an agent that has not taken a turn yet is Done. */
   status: AgentLabelStatus;
   isSubagent: boolean;
-  /** An agent with no Nickname that the office shows as one (drifter.ts). */
-  isDrifter?: boolean;
+  /** An agent with no Nickname that the office shows as one (nameless.ts). */
+  isNameless?: boolean;
   /** The activity label's text ("Reading foo.ts", "Idle", a sub-agent's task title). */
   activity: string;
   /** The status dot's colour, or none (an agent at rest between tools has none). */
@@ -107,14 +107,14 @@ export interface AgentLabelView {
  *  character it wears so several can be told apart. Display only: nothing
  *  stores it, and the server never says it. */
 export function noNicknameName(characterName: string | null | undefined): string {
-  return tr(characterName ? `👤 Drifter ${characterName}` : '👤 Drifter');
+  return tr(characterName ? `👻 Ghost ${characterName}` : '👻 Ghost');
 }
 
-/** The name part's text: `noNicknameName` for a drifter, else core's
+/** The name part's text: `noNicknameName` for a nameless, else core's
  *  agentLabelOf (the Nickname, else the character's name). Never the Directory,
  *  which is a part of its own. */
 export function agentLabelName(facts: AgentLabelFacts): string | null {
-  if (facts.isDrifter) return noNicknameName(facts.characterName);
+  if (facts.isNameless) return noNicknameName(facts.characterName);
   return agentLabelOf({ nickname: facts.nickname, characterName: facts.characterName });
 }
 

@@ -338,14 +338,14 @@ describe('agentLabelView: the name part', () => {
   it.each<[string, Partial<AgentLabelFacts>, string | null]>([
     ['the Nickname', { nickname: 'Ada', characterName: 'Byte' }, 'Ada'],
     [
-      '잡상인 and the character, with no Nickname',
-      { isDrifter: true, characterName: 'Byte' },
-      '👤 잡상인 Byte',
+      '유령 and the character, with no Nickname',
+      { isNameless: true, characterName: 'Byte' },
+      '👻 유령 Byte',
     ],
     [
-      '잡상인 alone, with neither (never the Directory)',
-      { isDrifter: true, characterName: null },
-      '👤 잡상인',
+      '유령 alone, with neither (never the Directory)',
+      { isNameless: true, characterName: null },
+      '👻 유령',
     ],
     ["a Teammate's or Sub-agent's character's name", { characterName: 'Byte' }, 'Byte'],
   ])('names the agent by %s', (_, over, name) => {

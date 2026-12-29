@@ -30,7 +30,7 @@ function Speaker({ who }: { who: MessageSpeaker }) {
       <CharacterMugShot
         palette={who.palette}
         repeat={who.repeat}
-        drifter={who.drifter}
+        nameless={who.nameless}
         zoom={INTRO_SPEAKER_MUG_ZOOM}
       />
       <span className="intro-dialog-name">{who.name}</span>

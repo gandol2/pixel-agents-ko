@@ -24,7 +24,7 @@ export interface MessageSpeaker {
   palette: number;
   repeat: number;
   name: string;
-  drifter?: boolean;
+  nameless?: boolean;
 }
 
 export interface MessageDialog {

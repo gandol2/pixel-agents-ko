@@ -80,11 +80,11 @@ export function getLoadedCharacterCount(): number {
   return loadedCharacters ? loadedCharacters.length : DEFAULT_CHARACTER_PROFILES.length;
 }
 
-/** The drifter's sheet (drifter.ts), open-eyed and shut; none until the cast renders. */
-let drifter: { open: LoadedCharacterData; shut: LoadedCharacterData | null } | null = null;
+/** The nameless's sheet (nameless.ts), open-eyed and shut; none until the cast renders. */
+let nameless: { open: LoadedCharacterData; shut: LoadedCharacterData | null } | null = null;
 
-export function setDrifterTemplates(next: typeof drifter): void {
-  drifter = next;
+export function setNamelessTemplates(next: typeof nameless): void {
+  nameless = next;
 }
 
 let templatesVersion = 0;
@@ -138,10 +138,12 @@ export function getCharacterSprites(
   paletteIndex: number,
   repeat = 0,
   blink = false,
-  asDrifter = false,
+  asNameless = false,
 ): CharacterSprites {
-  const bare = asDrifter ? drifter : null;
-  const cacheKey = bare ? `drifter:${blink ? 1 : 0}` : `${paletteIndex}:${repeat}:${blink ? 1 : 0}`;
+  const bare = asNameless ? nameless : null;
+  const cacheKey = bare
+    ? `nameless:${blink ? 1 : 0}`
+    : `${paletteIndex}:${repeat}:${blink ? 1 : 0}`;
   const cached = spriteCache.get(cacheKey);
   if (cached) return cached;
 

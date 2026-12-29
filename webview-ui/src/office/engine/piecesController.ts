@@ -25,9 +25,9 @@ import type { PcShell } from '../../../../core/src/messages.js';
 import { pcShellName } from '../../../../core/src/pcShells.js';
 import { FURNITURE_LABEL_HOVER_GRACE_MS, UNNAMED_AGENT_LABEL } from '../../constants.js';
 import { noNicknameName } from '../agentLabelView.js';
-import { isDrifter } from '../drifter.js';
 import { furnitureAt } from '../editor/editorActions.js';
 import { activeCatalog, getCatalogEntry } from '../layout/furnitureCatalog.js';
+import { isNameless } from '../nameless.js';
 import type {
   Character,
   FurnitureInstance,
@@ -417,23 +417,21 @@ export class PiecesController {
   }
 
   /** How a Message names agent `id` (its character's name, else its
-   *  Directory: never its Nickname), or null when it isn't here. */
+   *  Directory: never its Nickname; one with none, as its label does:
+   *  noNicknameName), or null when it isn't here. */
   nameOf(id: number): string | null {
     const ch = this.deps.characters.get(id);
     if (!ch) return null;
-    return (
-      agentLabelOf({
-        characterName: this.characterName(ch.palette),
-        directoryName: ch.directoryName,
-      }) ?? UNNAMED_AGENT_LABEL
-    );
+    const characterName = this.characterName(ch.palette);
+    if (isNameless(ch)) return noNicknameName(characterName);
+    return agentLabelOf({ characterName, directoryName: ch.directoryName }) ?? UNNAMED_AGENT_LABEL;
   }
 
   /** How the office names an agent to the user: as its label does (agentLabelView),
    *  else core's agentLabelOf. */
   private agentName(ch: Character): string {
     const characterName = this.characterName(ch.palette);
-    if (isDrifter(ch)) return noNicknameName(characterName);
+    if (isNameless(ch)) return noNicknameName(characterName);
     return (
       agentLabelOf({
         nickname: ch.nickname,

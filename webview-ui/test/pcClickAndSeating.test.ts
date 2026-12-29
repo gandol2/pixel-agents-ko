@@ -168,7 +168,7 @@ describe("a click on a PC: its shell, else its agent's terminal, else a new shel
     os.addAgent(1, 0, 0, 'chair-a', true, 'webapp');
     os.setAgentActive(1, true);
     assert.deepEqual(view(os)?.click, { kind: 'agentTerminal', agentId: 1 });
-    assert.equal(view(os)?.label?.line, '👤 잡상인 works here');
+    assert.equal(view(os)?.label?.line, '👻 유령 works here');
 
     os.pieces.setPcShells([shell('kiosk-a')]);
     assert.deepEqual(view(os)?.click, { kind: 'openPanel', panel: 'terminal' });

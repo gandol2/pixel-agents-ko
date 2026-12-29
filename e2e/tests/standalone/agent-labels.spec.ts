@@ -37,7 +37,7 @@ const SETTLE_MS = 500;
 
 /** The default cast's names (core/src/defaultCharacterProfiles.ts): the name
  *  part of an agent with no Nickname is one of them. */
-const DEFAULT_CAST_NAME = /^👤 (Drifter|잡상인) (Byte|Nova|Pip|Echo|Dot|Volt)$/;
+const DEFAULT_CAST_NAME = /^👻 (Ghost|유령) (Byte|Nova|Pip|Echo|Dot|Volt)$/;
 
 test.describe('Standalone / agent labels at rest', () => {
   test('a resting label shows only in the statuses switched on @area:standalone', async ({
