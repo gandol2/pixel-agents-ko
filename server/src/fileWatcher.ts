@@ -1523,6 +1523,7 @@ function scanGlobalProjectDirs(
 
     for (const file of files) {
       if (knownJsonlFiles.has(file)) continue;
+      if (dismissalTracker?.isDismissed(file)) continue;
       let tracked = false;
       for (const agent of agents.values()) {
         if (pathsMatch(agent.jsonlFile, file)) {

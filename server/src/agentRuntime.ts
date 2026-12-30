@@ -41,6 +41,7 @@ import {
 } from './fileWatcher.js';
 import type { HookEvent } from './hookEventHandler.js';
 import { HookEventHandler } from './hookEventHandler.js';
+import { LiveSessions } from './liveSessions.js';
 import { assignPaletteIfNeeded } from './paletteAssigner.js';
 import { PathSet, pathsMatch } from './pathKey.js';
 import { SessionRouter } from './sessionRouter.js';
@@ -94,6 +95,8 @@ export class AgentRuntime {
   private lifecycleCallbacks: RuntimeLifecycleCallbacks = {};
   /** Follows agents whose sessions move (EnterWorktree / ExitWorktree). */
   private readonly moves: AgentMoves;
+  /** Keeps the office in step with the sessions really running (standalone). */
+  private liveSessions: LiveSessions | null = null;
 
   constructor(
     private readonly store: AgentStateStore,
@@ -175,67 +178,8 @@ export class AgentRuntime {
 
     // Wire hook lifecycle callbacks to shared agent operations
     this.hookEventHandler.setLifecycleCallbacks({
-      onExternalSessionDetected: (sessionId, transcriptPath, cwd) => {
-        const projectDir = transcriptPath ? path.dirname(transcriptPath) : cwd;
-        // Teammate session of a tracked lead? Attach it as a teammate character
-        // instead of adopting a generic external agent -- and regardless of the
-        // Watch All Sessions setting: tracking the lead is the opt-in for its
-        // team. (Newer harnesses run every spawned agent as an independent
-        // top-level session that fires its own hooks.)
-        if (transcriptPath) {
-          const teamMeta = provider.team?.getTeamMetadataForSession(transcriptPath);
-          if (teamMeta?.teamName && teamMeta.agentName) {
-            for (const [leadId, lead] of this.store) {
-              if (lead.teamName !== teamMeta.teamName || lead.leadAgentId !== undefined) continue;
-              console.log(
-                `[Pixel Agents] Hook: session ${sessionId.slice(0, 8)}... is teammate "${teamMeta.agentName}" of Agent ${leadId}, attaching`,
-              );
-              scanForTeammateFiles(
-                lead.projectDir,
-                lead.sessionId,
-                leadId,
-                this.store.nextAgentId,
-                this.store,
-                this.fileWatchers,
-                this.pollingTimers,
-                this.waitingTimers,
-                this.permissionTimers,
-                () => this.store.persist(),
-                undefined,
-              );
-              break;
-            }
-            // Done only if discovery actually adopted this transcript. Old-style
-            // tmux teammates (non-UUID transcript names outside discovery's scan)
-            // fall through to normal external adoption and self-identify from
-            // their record tags.
-            for (const a of this.store.values()) {
-              if (pathsMatch(a.jsonlFile, transcriptPath)) return;
-            }
-          }
-        }
-        if (!isTrackedProjectDir(projectDir) && !this.watchAllSessions.current) {
-          console.log(
-            `[Pixel Agents] Hook: external session ${sessionId.slice(0, 8)}... not adopted ` +
-              `(project untracked, Watch All Sessions off)`,
-          );
-          return;
-        }
-        adoptExternalSessionFromHook(
-          sessionId,
-          transcriptPath,
-          cwd,
-          this.knownJsonlFiles,
-          this.store.nextAgentId,
-          this.store,
-          this.fileWatchers,
-          this.pollingTimers,
-          this.waitingTimers,
-          this.permissionTimers,
-          () => this.store.persist(),
-          (agent) => this.registerAgent(agent.sessionId, agent.id),
-        );
-      },
+      onExternalSessionDetected: (sessionId, transcriptPath, cwd) =>
+        this.externalSessionDetected(sessionId, transcriptPath, cwd),
       onSessionClear: (agentId, newSessionId, newTranscriptPath) => {
         if (newTranscriptPath) {
           this.knownJsonlFiles.add(newTranscriptPath);
@@ -259,6 +203,7 @@ export class AgentRuntime {
       },
       onSessionResume: (transcriptPath) => {
         this.dismissalTracker.clearDismissal(transcriptPath);
+        this.liveSessions?.letBackIn(transcriptPath);
         this.dismissalTracker.clearSeededMtime(transcriptPath);
         this.knownJsonlFiles.delete(transcriptPath);
       },
@@ -285,22 +230,93 @@ export class AgentRuntime {
         this.removeTeammate(teammateAgentId, 'hooks');
       },
       onSessionSeen: (agentId, where) => this.relocateAgent(agentId, where),
-      onSessionEnd: (agentId) => {
-        const agent = this.store.get(agentId);
-        if (!agent) return;
-        this.dismissalTracker.clearSeededMtime(agent.jsonlFile);
-        this.dismissalTracker.dismiss(agent.jsonlFile);
-        // Covers real team leads AND leads of background teammates (which
-        // have children but no teamName). No-op when childless.
-        this.removeTeammates(agentId);
-        // Unnamed background spawns die with their lead's session too.
-        this.subagentWatch.removeByLead(agentId);
-        if (agent.isExternal) {
-          this.unregisterAgent(agent.sessionId);
-          this.removeAgent(agentId);
-        }
-      },
+      onSessionEnd: (agentId) => this.sessionEnded(agentId),
     });
+  }
+
+  /** A running session the office has no agent for: its Lead's Teammate, or an
+   *  agent of its own when its project belongs here. */
+  private externalSessionDetected(
+    sessionId: string,
+    transcriptPath: string | undefined,
+    cwd: string,
+  ): void {
+    const projectDir = transcriptPath ? path.dirname(transcriptPath) : cwd;
+    // Teammate session of a tracked lead? Attach it as a teammate character
+    // instead of adopting a generic external agent -- and regardless of the
+    // Watch All Sessions setting: tracking the lead is the opt-in for its
+    // team. (Newer harnesses run every spawned agent as an independent
+    // top-level session that fires its own hooks.)
+    if (transcriptPath) {
+      const teamMeta = this.provider.team?.getTeamMetadataForSession(transcriptPath);
+      if (teamMeta?.teamName && teamMeta.agentName) {
+        for (const [leadId, lead] of this.store) {
+          if (lead.teamName !== teamMeta.teamName || lead.leadAgentId !== undefined) continue;
+          console.log(
+            `[Pixel Agents] Hook: session ${sessionId.slice(0, 8)}... is teammate "${teamMeta.agentName}" of Agent ${leadId}, attaching`,
+          );
+          scanForTeammateFiles(
+            lead.projectDir,
+            lead.sessionId,
+            leadId,
+            this.store.nextAgentId,
+            this.store,
+            this.fileWatchers,
+            this.pollingTimers,
+            this.waitingTimers,
+            this.permissionTimers,
+            () => this.store.persist(),
+            undefined,
+          );
+          break;
+        }
+        // Done only if discovery actually adopted this transcript. Old-style
+        // tmux teammates (non-UUID transcript names outside discovery's scan)
+        // fall through to normal external adoption and self-identify from
+        // their record tags.
+        for (const a of this.store.values()) {
+          if (pathsMatch(a.jsonlFile, transcriptPath)) return;
+        }
+      }
+    }
+    if (!isTrackedProjectDir(projectDir) && !this.watchAllSessions.current) {
+      console.log(
+        `[Pixel Agents] Hook: external session ${sessionId.slice(0, 8)}... not adopted ` +
+          `(project untracked, Watch All Sessions off)`,
+      );
+      return;
+    }
+    adoptExternalSessionFromHook(
+      sessionId,
+      transcriptPath,
+      cwd,
+      this.knownJsonlFiles,
+      this.store.nextAgentId,
+      this.store,
+      this.fileWatchers,
+      this.pollingTimers,
+      this.waitingTimers,
+      this.permissionTimers,
+      () => this.store.persist(),
+      (agent) => this.registerAgent(agent.sessionId, agent.id),
+    );
+  }
+
+  /** An agent's session is over: it leaves, unless its terminal is still ours. */
+  private sessionEnded(agentId: number): void {
+    const agent = this.store.get(agentId);
+    if (!agent) return;
+    this.dismissalTracker.clearSeededMtime(agent.jsonlFile);
+    this.dismissalTracker.dismiss(agent.jsonlFile);
+    // Covers real team leads AND leads of background teammates (which
+    // have children but no teamName). No-op when childless.
+    this.removeTeammates(agentId);
+    // Unnamed background spawns die with their lead's session too.
+    this.subagentWatch.removeByLead(agentId);
+    if (agent.isExternal) {
+      this.unregisterAgent(agent.sessionId);
+      this.removeAgent(agentId);
+    }
   }
 
   /** Register adapter-specific lifecycle callbacks. */
@@ -426,6 +442,11 @@ export class AgentRuntime {
     this.removeTeammates(id);
     this.subagentWatch.removeByLead(id);
     this.dismissalTracker.dismiss(agent.jsonlFile);
+    this.liveSessions?.keepOut(agent);
+    // Its process may run on, and be resumed later: that SessionStart has to be
+    // read as an unknown session's, not as word of the agent that left. (A
+    // spawn child shares its Lead's session id, which stays the Lead's.)
+    if (agent.isExternal && agent.leadAgentId === undefined) this.unregisterAgent(agent.sessionId);
     this.removeAgent(id);
   }
 
@@ -505,6 +526,37 @@ export class AgentRuntime {
       () => this.endQuietPausedSpawns(),
       PAUSED_SPAWN_CHECK_INTERVAL_MS,
     );
+  }
+
+  /**
+   * Keep the office in step with the sessions the CLI says are running
+   * (liveSessions.ts): at once, then every few seconds, hooks or not. Started
+   * once the tracked project dirs and Watch All Sessions are known.
+   */
+  startLiveSessionCheck(stateFile: string): void {
+    if (this.liveSessions || !this.provider.runningSessions) return;
+    const live = new LiveSessions({
+      store: this.store,
+      provider: this.provider,
+      stateFile,
+      mayAdopt: (transcriptPath) =>
+        !this.dismissalTracker.isDismissed(transcriptPath) &&
+        !this.dismissalTracker.isPermanentlyDismissed(transcriptPath) &&
+        (this.watchAllSessions.current || isTrackedProjectDir(path.dirname(transcriptPath))),
+      adopt: ({ sessionId, cwd, busy }, transcriptPath) => {
+        this.externalSessionDetected(sessionId, transcriptPath, cwd ?? '');
+        for (const [id, agent] of this.store) {
+          if (agent.sessionId !== sessionId) continue;
+          // No hook brought it in: with hooks off, its timers are its only signals.
+          if (!this.hooksEnabled.current) agent.hookDelivered = false;
+          if (busy) this.store.setAgentStatus(id, { active: true });
+        }
+      },
+      end: (agentId) => this.sessionEnded(agentId),
+    });
+    this.liveSessions = live;
+    this.dismissalTracker.setKeptOut((transcriptPath) => live.isKeptOut(transcriptPath));
+    live.start();
   }
 
   /**
@@ -624,6 +676,7 @@ export class AgentRuntime {
     this.hookEventHandler.dispose();
     this.moves.dispose();
     this.subagentWatch.dispose();
+    this.liveSessions?.dispose();
 
     if (this.projectScanTimer.current) {
       clearInterval(this.projectScanTimer.current);

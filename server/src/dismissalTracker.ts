@@ -28,6 +28,14 @@ export class DismissalTracker {
    *  /clear detection loop time to claim the file first. */
   private pending = new Map<string, number>();
 
+  /** Whether the user closed this transcript's agent while its session runs on
+   *  (liveSessions.ts): dismissed for as long as that lasts, not for a cooldown. */
+  private keptOut: (path: string) => boolean = () => false;
+
+  setKeptOut(keptOut: (path: string) => boolean): void {
+    this.keptOut = keptOut;
+  }
+
   // ── Temporary dismissals (user-close via X, 3-minute cooldown) ──────
 
   /** Dismiss a file temporarily. Accepts an optional timestamp for testing. */
@@ -40,9 +48,10 @@ export class DismissalTracker {
     this.dismissed.delete(toPathKey(path));
   }
 
-  /** True if the file is temporarily dismissed AND still within the cooldown window.
+  /** True if the file is kept out, or temporarily dismissed AND still within the cooldown window.
    *  Auto-cleans expired entries (returns false and deletes the stale map entry). */
   isDismissed(path: string): boolean {
+    if (this.keptOut(path)) return true;
     const key = toPathKey(path);
     const timestamp = this.dismissed.get(key);
     if (timestamp === undefined) return false;

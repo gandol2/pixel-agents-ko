@@ -62,6 +62,14 @@ Paseo나 터미널에서 연 대화(반투명 캐릭터)도 폴더별로 이름�
 - `rename_agent`로 바꾼 이름과 등록하지 않은 폴더의 캐릭터는 대화별로 기억합니다.
 - 코드: `server/src/paletteAssigner.ts`의 `assignAdoptedLook`
 
+### 실제로 켜진 대화와 맞추기
+
+사무실은 시작할 때와 10초마다 Claude Code가 남기는 실행 중인 세션 기록(`~/.claude/sessions`)과 직원을 비교합니다. 켜져 있는 대화는 조용해도 출근하고, 끝난 대화는 퇴근합니다.
+
+- 사무실에서 직접 내보낸 직원은 그 대화가 켜져 있는 동안 다시 부르지 않습니다. 사무실을 다시 켜도 같습니다. 대화를 끝냈다가 다시 열면 출근합니다.
+- 기록을 읽지 못하면 아무도 내보내지 않습니다. pi와 codex 직원, 사무실 안에서 연 터미널은 이 비교로 내보내지 않습니다.
+- 코드: `server/src/liveSessions.ts`
+
 ### Paseo의 pi, codex 대화
 
 사무실은 Claude Code의 대화만 스스로 찾습니다. [ai-biseo](https://github.com/baruda-co-public/ai-biseo)의 별명 맞추기(`office/sync.mjs`)를 켜 두면 Paseo에서 연 pi와 codex 대화도 출근합니다. pi와 codex의 설정은 바꾸지 않습니다. 켜고 끄는 방법은 그 저장소의 `docs/admin.md`에 있습니다.

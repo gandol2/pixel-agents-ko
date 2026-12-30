@@ -399,7 +399,8 @@ RemotePtySessions ── Unix socket ──────▶ startPtyHost()
   before any browser connects, reading its transcript from the current end. With the PTY host,
   shutdown keeps that list: it calls `runtime.stop()` (timers and watchers only), never
   `runtime.dispose()`, which would save an emptied list. In process it disposes, as before the
-  host: the terminals are gone, so the next server starts with no agents.
+  host: the terminals are gone. The next server seats the sessions running outside the office
+  from the CLI's own record of them (`liveSessions.ts`), not from the saved list.
 - Each spawn carries the whole env (the launcher builds it, the host lends none of its own), and a host speaking another
   `PTY_HOST_PROTOCOL` is refused: stop it (this ends its agents) and start the server again.
 - **Whose process it is**: an agent's process, and everything it starts, carries

@@ -32,6 +32,7 @@ import {
   CLAUDE_TERMINAL_NAME_PREFIX,
 } from './constants.js';
 import { conversationTitle } from './conversationTitle.js';
+import { readRunningSessions } from './runningSessions.js';
 import { isInheritedClaudeSessionEnv } from './sessionEnv.js';
 import { claudeSessionMessaging } from './sessionMessaging.js';
 import { claudeSkillPackaging } from './skillPackaging.js';
@@ -547,6 +548,7 @@ export const claudeProvider: HookProvider = {
   skills: claudeSkillPackaging,
   conversationTitle,
   sessionMessaging: claudeSessionMessaging,
+  runningSessions: () => readRunningSessions(),
   worktrees: claudeWorktreeConvention,
 
   team: claudeTeamProvider,

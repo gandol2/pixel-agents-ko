@@ -8,6 +8,7 @@
  * Each connecting WebSocket client receives the full state on webviewReady.
  */
 
+import * as os from 'os';
 import * as path from 'path';
 
 import { AgentRuntime } from './agentRuntime.js';
@@ -25,8 +26,10 @@ import {
   writeAreaMappings,
 } from './configPersistence.js';
 import {
+  LIVE_SESSIONS_FILE_NAME,
   MAX_PORT,
   MIN_PORT,
+  PIXEL_AGENTS_DIR,
   PTY_HOST_SCRIPT,
   TERMINAL_DISABLED_BY_FLAG_REASON,
   WORKTREE_SHUTDOWN_WAIT_MS,
@@ -591,6 +594,10 @@ async function main(): Promise<void> {
       runtime.startExternalScanning(projectDir);
       runtime.startStaleCheck();
     }
+    // Whoever is running now takes a seat at once, quiet sessions included.
+    runtime.startLiveSessionCheck(
+      path.join(os.homedir(), PIXEL_AGENTS_DIR, LIVE_SESSIONS_FILE_NAME),
+    );
 
     // The startup tidy-up of the Worktrees a crash or a closed window left
     // behind. After the reattach above (a Worktree whose agent outlived the
@@ -638,7 +645,8 @@ async function main(): Promise<void> {
       officeMcp.dispose();
       // With the PTY host, stop, not dispose: the saved list keeps whoever is
       // still running, for the next server to reattach. In process, dispose:
-      // every terminal is gone, and the next server starts with no agents.
+      // every terminal is gone, and the next server asks the CLI who still
+      // runs elsewhere (liveSessions.ts).
       if (args.ptyHost) runtime.stop();
       else runtime.dispose();
       server.stop();

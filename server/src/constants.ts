@@ -27,6 +27,14 @@ export const EXTERNAL_ACTIVE_THRESHOLD_MS = 120_000; // 2 minutes
 /** Remove external agents after this much inactivity */
 // export const EXTERNAL_STALE_TIMEOUT_MS = 300_000; // 5 minutes - deprecated
 export const EXTERNAL_STALE_CHECK_INTERVAL_MS = 30_000;
+/** How often the office is compared with the sessions really running (liveSessions.ts). */
+export const LIVE_SESSION_CHECK_INTERVAL_MS = 10_000;
+/** Readings in a row that must agree before a session joins or leaves on their word. */
+export const LIVE_SESSION_CONFIRM_READS = 2;
+/** How long an ended session is remembered as one that ran. */
+export const LIVE_SESSION_MEMORY_MS = 7 * 24 * 60 * 60 * 1000;
+/** Its saved state, under ~/.pixel-agents. */
+export const LIVE_SESSIONS_FILE_NAME = 'live-sessions.json';
 /** Cooldown after user closes an agent via X. Must be > EXTERNAL_ACTIVE_THRESHOLD_MS
  *  so the file's mtime becomes stale before the dismissal expires. */
 export const DISMISSED_COOLDOWN_MS = 180_000; // 3 minutes

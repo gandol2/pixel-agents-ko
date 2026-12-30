@@ -147,6 +147,7 @@ export type TransportState = 'connecting' | 'connected' | 'reconnecting' | 'disc
 - **Optional worktrees**: `worktrees?: WorktreeConvention` — the CLI's worktrees folder (path segments), `sessionDirName(folder)` / `worktreeOfSessionDir(dirName, repoDirName)` (how it files a worktree's sessions), optional `lockHolder(lockReason)` (the process a lock of its own names) and `symlinkDirectories(repoPath)` (folders its settings link rather than copy). One member, so one provider supplies all of it; `server/src/worktreeLocation.ts` `worktreesCli` picks it. Without any, our Worktrees live in `.pixel-agents/worktrees` and the CLI has no worktrees of its own.
 - **Optional launch and tutorial facts**: `skills` (a `SkillPackaging`: how the CLI loads a skill for one session, how it names and invokes it; absent = the Guide reads its brief from the `tutorial` tool), `askPermissionMode` (asks before every edit and command; Claude: `default`; named on every ask launch, since Claude Code starts a session with no mode named in auto; absent = an ask launch names none), `autoPermissionMode` (safe actions without a prompt, risky ones still asked; Claude: `auto`; the Permission mode auto, and the Guide's whatever that mode; absent = auto is not offered and the Guide launches in the office's mode, never with prompts skipped) and `mostCapableModel` (Claude: `opus`; absent = the user's default model): what the tutorial's Guide is launched with.
 - **Optional session messaging**: `sessionMessaging` (`toolName`, `deliveryNote`, `addresses()` by session id): the CLI's own messaging between its running sessions (Claude: SendMessage). The office never sends through it; the Pixel Office MCP names it to a sender whose text it does not type.
+- **Optional running sessions**: `runningSessions()`: the CLI's own record of the sessions running on this machine (Claude: `~/.claude/sessions/<pid>.json`), `null` when it cannot be read. Standalone keeps the office in step with it (`liveSessions.ts`).
 - **Optional team extension**: `team?: TeamProvider` for Lead + Teammates support.
 
 `AgentEvent.kind` values: `toolStart`, `toolEnd`, `turnEnd`, `subagentStart`, `subagentEnd`, `subagentTurnEnd`, `progress`, `permissionRequest`, `sessionStart`, `sessionEnd`. The runtime dispatches on `kind`, never on CLI-specific tool names.
@@ -235,6 +236,7 @@ Per-agent runtime data: provider reference, session key, transcript-fallback fie
   vscode-state.json        { agents, seats, cardOrder }
   standalone-state.json    { agents, seats, cardOrder, pcShells }  (`pcShells`: the live PC shells `{ id, uid, furnitureType, directoryName?, cwd }`, reattached under their ids after a restart where the PTY host kept their terminals, dropped at restore where none did; an agent in a Worktree keeps `worktree: { name, path, branch }`, one launched with a Nickname `nickname`; an older save's `homeWorktree` is ignored — the registry's `sessionIds` say which Worktrees a session holds)
   agent-seats.json         { sessions: { [sessionId]: { seatId, byHand?, at } } }: the seat each session had (standalone, `server/src/seating/`; `byHand` = the user picked it), so a restart changes nobody's place; the first run copies standalone-state.json to `.before-agent-seats`
+  live-sessions.json       { seen, keptOut: { [sessionId]: at } }: the sessions once seen running, and those whose agent the user closed while they ran on (standalone, `liveSessions.ts`)
   layout.json              OfficeLayout (shared across surfaces)
   characters.json          CharacterProfile[] (shared across surfaces; absent = the six defaults)
   wardrobe-items.json      WardrobeItem[]: custom items saved from the pixel editor (absent = none)
@@ -271,6 +273,8 @@ JSONL transcripts at `~/.claude/projects/<project-hash>/<session-id>.jsonl`. Pro
 | **Heuristic** (fallback) | Polling JSONL files                                    | Per-agent 500 ms JSONL polling for /clear detection; 1 s main scanner for terminal adoption; 3 s external scanner; 30 s stale check. Content-based /clear detection (`/clear</command-name>` in first 8 KB)                                                                       |
 
 The `hookDelivered` flag (per agent) and `hooksEnabled` (global) gate timer logic. JSONL polling always runs in both modes for tool content (status text, animations); only permission (7 s) and text-idle (5 s) timers are suppressed by `hookDelivered`.
+
+**Live session check** (standalone, `liveSessions.ts`): hooks miss a session that sat quiet through an office restart and one that ended without its SessionEnd, so at startup and every 10 s the office is compared with `HookProvider.runningSessions`: running sessions join, ended ones leave. A reading that failed takes nobody away, an agent the user closed is not called back while its session runs on, and hooks-only agents, our own terminals, Teammates and Sub-agents are never judged by it.
 
 ### Sub-agent permission detection (heuristic)
 

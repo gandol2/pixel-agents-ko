@@ -102,8 +102,11 @@ export const CONVERSATION_TITLE_SCAN_BYTES = 256 * 1024;
 export const CONVERSATION_TITLE_MAX_CHARS = 120;
 
 /** The folder under `~/.claude` where every running Claude Code keeps a record
- *  of itself, one `<pid>.json` each (sessionMessaging.ts reads them). */
+ *  of itself, one `<pid>.json` each (sessionMessaging.ts and runningSessions.ts read them). */
 export const CLAUDE_SESSION_RECORDS_DIR = 'sessions';
+/** How much older than this machine's start a record must be to be one a crash
+ *  left behind (the start time is worked out from the uptime, not exact). */
+export const CLAUDE_RECORD_BOOT_SLACK_MS = 60_000;
 
 /** The tool a Claude Code session messages another running session with. */
 export const CLAUDE_SEND_MESSAGE_TOOL = 'SendMessage';

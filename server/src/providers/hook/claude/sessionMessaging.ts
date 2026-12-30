@@ -13,7 +13,6 @@
  */
 
 import * as fs from 'fs';
-import * as os from 'os';
 import * as path from 'path';
 
 import { isRecord } from '../../../../../core/src/isRecord.js';
@@ -22,26 +21,9 @@ import {
   CLAUDE_SEND_MESSAGE_NOTE,
   CLAUDE_SEND_MESSAGE_TOOL,
   CLAUDE_SESSION_NAME_PATTERN,
-  CLAUDE_SESSION_RECORDS_DIR,
   CLAUDE_SOCKET_ADDRESS_PREFIX,
 } from './constants.js';
-
-/** A session record's file: the process id of the CLI that wrote it. */
-const RECORD_FILE = /^([1-9]\d*)\.json$/;
-
-function sessionRecordsDir(): string {
-  return path.join(os.homedir(), '.claude', CLAUDE_SESSION_RECORDS_DIR);
-}
-
-/** Whether process `pid` is running (one we may not signal still is). */
-function isRunning(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (err) {
-    return (err as NodeJS.ErrnoException).code === 'EPERM';
-  }
-}
+import { isRunning, RECORD_FILE, sessionRecordsDir } from './sessionRecordFiles.js';
 
 /** One running session's record, as far as the office reads it. */
 interface SessionRecord {

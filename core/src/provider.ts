@@ -240,6 +240,26 @@ export interface WorktreeConvention {
   symlinkDirectories?(repoPath: string): string[];
 }
 
+/** One session of a CLI that is running now (`HookProvider.runningSessions`). */
+export interface RunningSession {
+  sessionId: string;
+  /** The CLI process running it: a process can go on to another session (/clear). */
+  processId: number;
+  /** The folder it runs in, when the CLI records it. */
+  cwd?: string;
+  /** A session someone can talk to, not a one-off run of a script's. */
+  interactive: boolean;
+  /** It is in a turn now. */
+  busy: boolean;
+}
+
+export interface RunningSessions {
+  sessions: RunningSession[];
+  /** False when the record of some running process could not be read: a
+   *  session not listed may still be running. */
+  complete: boolean;
+}
+
 export interface HookProvider {
   readonly kind: 'hook';
   readonly id: string;
@@ -455,6 +475,11 @@ export interface HookProvider {
       input: Record<string, unknown>,
     ): { to: string; text: string; summary?: string } | null;
   };
+  /** The sessions of this CLI running on this machine now, as the CLI itself
+   *  records them; null when that cannot be read (which never means "none").
+   *  Read afresh on each call. What the office is kept in step with
+   *  (server/src/liveSessions.ts). Undefined = this CLI keeps no such record. */
+  runningSessions?(): RunningSessions | null;
   /** How this CLI keeps a repo's git worktrees and files their sessions:
    *  the folder, the session dirs' naming, its lock and its symlink setting.
    *  Undefined = this CLI has no worktrees of its own. */
