@@ -288,7 +288,10 @@ describe('Pixel Office MCP: close_agent', () => {
   // ── list_agents' status, hooks alone ────────────────────────
 
   it('knows a session told by hooks alone (no transcript) by its session id, from arrival to end', async () => {
-    const { client } = await launch();
+    const { id, client } = await launch();
+    // The office launched this one: its processes say whose they are.
+    const launched = (await listed(client)).find((a) => a.id === id);
+    expect(launched?.launch_id).toBe(launched?.session_id);
     h.runtime.watchAllSessions.current = true;
     const session_id = '01a2c530-3d16-7606-8552-bc218a2d9788';
     const mine = async () => (await listed(client)).find((a) => a.session_id === session_id);

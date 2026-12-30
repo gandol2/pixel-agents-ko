@@ -4,6 +4,7 @@ import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { HookProvider } from '../../core/src/provider.js';
+import { restoredAgentInit, toPersistedAgent } from '../src/agentPersistence.js';
 import { AgentRuntime } from '../src/agentRuntime.js';
 import { AgentStateStore } from '../src/agentStateStore.js';
 import { JSONL_POLL_INTERVAL_MS, RESUME_FALLBACK_POLLS } from '../src/constants.js';
@@ -214,6 +215,36 @@ describe('launchStandaloneAgent', () => {
       const env = harness.spawnArgs[0].options.env as Record<string, string>;
       for (const key of Object.keys(markers)) expect(env[key], key).toBeUndefined();
       for (const [key, value] of Object.entries(kept)) expect(env[key], key).toBe(value);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('says whose process it is: its launch id, never the owner of the office itself', () => {
+    // An office started from inside an agent (Paseo's, or another office's).
+    vi.stubEnv('PASEO_AGENT_ID', 'paseo-agent');
+    vi.stubEnv('PIXEL_AGENTS_AGENT_ID', 'outer-agent');
+    try {
+      const harness = workingPtyManager();
+      launch(harness);
+      const env = harness.spawnArgs[0].options.env as Record<string, string>;
+      const agent = store.get(1)!;
+      expect(agent.sessionId).toMatch(/^[0-9a-f-]{36}$/);
+      expect(env.PIXEL_AGENTS_AGENT_ID).toBe(agent.sessionId);
+      expect(env).not.toHaveProperty('PASEO_AGENT_ID');
+      expect(agent.launchId).toBe(agent.sessionId);
+
+      // /clear gives it another session; its process still says the first.
+      const launchId = agent.launchId;
+      agent.sessionId = 'after-clear';
+      const saved = toPersistedAgent(agent)!;
+      expect(saved.launchId).toBe(launchId);
+      expect(restoredAgentInit(saved).launchId).toBe(launchId);
+
+      expect(sessionMarkersUnset(claudeProvider, process.env)).toMatchObject({
+        PASEO_AGENT_ID: null,
+        PIXEL_AGENTS_AGENT_ID: null,
+      });
     } finally {
       vi.unstubAllEnvs();
     }

@@ -60,6 +60,8 @@ export interface OfficeAgent {
   conversationTitle: string | null;
   /** Its CLI session's id: the one name an agent without a transcript is known by outside. */
   sessionId: string;
+  /** What its processes carry in AGENT_OWNER_ENV; null for one the office did not launch. */
+  launchId: string | null;
   /** Its transcript, or '' for one known by hook events alone (no transcript of ours to read). */
   transcriptPath: string;
   /** Its Lead, when it is a Teammate. */

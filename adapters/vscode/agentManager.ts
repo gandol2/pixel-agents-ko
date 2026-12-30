@@ -32,7 +32,7 @@ import { assignPaletteIfNeeded } from '../../server/src/paletteAssigner.js';
 import { CLAUDE_TERMINAL_NAME_PREFIX } from '../../server/src/providers/hook/claude/constants.js';
 import { claudeProvider } from '../../server/src/providers/index.js';
 import { adoptResumedTranscript } from '../../server/src/resumedTranscript.js';
-import { sessionMarkersUnset } from '../../server/src/terminal/terminalEnv.js';
+import { ownerEnv, sessionMarkersUnset } from '../../server/src/terminal/terminalEnv.js';
 import { cancelPermissionTimer, cancelWaitingTimer } from '../../server/src/timerManager.js';
 import { transcriptFileName, transcriptSuffix } from '../../server/src/transcriptNames.js';
 import type { AgentState } from '../../server/src/types.js';
@@ -143,13 +143,15 @@ export async function launchNewTerminal(
   const cwd = launchCwd || directory?.path || folders?.[0]?.uri.fsPath || os.homedir();
   const isMultiRoot = !!(folders && folders.length > 1);
   const idx = nextTerminalIndexRef.current++;
+  const sessionId = chosenSessionId ?? crypto.randomUUID();
   const terminal = vscode.window.createTerminal({
     name: `${CLAUDE_TERMINAL_NAME_PREFIX} #${idx}`,
     cwd,
     // A VS Code started from inside a CLI session lends that session's markers
     // to every terminal: unset them (null = unset), or the agent runs as a
     // child of that session (Claude Code then saves no transcript).
-    env: sessionMarkersUnset(claudeProvider, process.env),
+    // Its own launch id says whose process it is.
+    env: { ...sessionMarkersUnset(claudeProvider, process.env), ...ownerEnv(sessionId) },
   });
   // When suppressShow is set (auto-spawn + autoShowPanel), keep the panel view
   // on Pixel Agents instead of switching to Terminal. Claude Code still runs
@@ -159,7 +161,6 @@ export async function launchNewTerminal(
     terminal.show();
   }
 
-  const sessionId = chosenSessionId ?? crypto.randomUUID();
   // Before the token is minted: nothing between it and the agent joining the
   // store throws, so a token never outlives a launch that didn't happen.
   const projectDir = getProjectDirPath(cwd);
@@ -220,6 +221,7 @@ export async function launchNewTerminal(
     nickname,
     // Where its session runs: a hook naming this folder is no move.
     cwd,
+    launchId: sessionId,
   });
 
   // Only a launch the office aimed at a Directory wears its defaults.

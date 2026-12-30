@@ -61,6 +61,11 @@ export interface AgentState {
   /** The Nickname it was launched with (Pixel Office MCP): a label shown after
    *  its Directory, never a Teammate's name (`agentName`). */
   nickname?: string;
+  /** Set on an agent the office launched: the id its process, and everything it
+   *  starts, carries in AGENT_OWNER_ENV. The session id it was launched with (or
+   *  resumed), kept when /clear gives the agent another session: a running
+   *  process's variables never change. */
+  launchId?: string;
   /** Its character was picked from the roster at launch, so the dress code
    *  leaves it alone; kept with its conversation (conversations.ts). */
   lookPicked?: boolean;

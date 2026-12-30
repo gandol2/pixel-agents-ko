@@ -247,6 +247,12 @@ export const STANDALONE_TOKEN_FILE_NAME = 'standalone-token';
 
 // ── ~/.pixel-agents Persistence ────────────────────────────
 export const PIXEL_AGENTS_DIR = '.pixel-agents';
+/** The variable an agent's process, and everything it starts, carries to say whose it is:
+ *  the agent's launch id (AgentState.launchId, list_agents' `launch_id`). */
+export const AGENT_OWNER_ENV = 'PIXEL_AGENTS_AGENT_ID';
+/** The same variable of other programs that run agents (Paseo): the office's own when it
+ *  was started from inside one of them, never its agents'. */
+export const FOREIGN_OWNER_ENVS: readonly string[] = ['PASEO_AGENT_ID'];
 export const LAYOUT_FILE_NAME = 'layout.json';
 export const JSON_FILE_POLL_INTERVAL_MS = 2000;
 export const LAYOUT_REVISION_KEY = 'layoutRevision';

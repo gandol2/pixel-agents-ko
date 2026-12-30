@@ -58,6 +58,9 @@ export interface PersistedAgent {
   /** The Nickname it was launched with: a label shown after its Directory,
    *  never a Teammate's name (`agentName`). */
   nickname?: string;
+  /** The id its process carries to say whose it is, for an agent the office launched:
+   *  its terminal may outlive the server (PTY host, VS Code's terminals). */
+  launchId?: string;
 }
 
 /** Agent seat assignment with visual identity

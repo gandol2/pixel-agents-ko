@@ -402,6 +402,13 @@ RemotePtySessions ── Unix socket ──────▶ startPtyHost()
   host: the terminals are gone, so the next server starts with no agents.
 - Each spawn carries the whole env (the launcher builds it, the host lends none of its own), and a host speaking another
   `PTY_HOST_PROTOCOL` is refused: stop it (this ends its agents) and start the server again.
+- **Whose process it is**: an agent's process, and everything it starts, carries
+  `PIXEL_AGENTS_AGENT_ID` (`ownerEnv`; VS Code's terminals too), so a tool outside can tell what a
+  finished agent left running. The value is `AgentState.launchId`: the session id (a UUID) of the
+  launch or resume, saved with the agent and unchanged by /clear, which only changes `sessionId`.
+  `list_agents` gives it as `launch_id` while the agent is in the office. The office's own copy, and
+  Paseo's `PASEO_AGENT_ID`, are never handed on (`inheritedEnv`). PC shells carry none: they are the
+  user's.
 - Hook events fired while no server is up are lost; an agent's status catches up on its next one.
 - Security: the socket spawns shells, so it lives in a 0700 directory and is chmod 0600
   (ssh-agent's model). `dist/pty-host.js` is not in the npm `files` allowlist, so a published

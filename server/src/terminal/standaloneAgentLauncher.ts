@@ -36,7 +36,7 @@ import { transcriptFileName } from '../transcriptNames.js';
 import type { AgentState } from '../types.js';
 import { retireWorktreesLeftBy } from '../worktreeLeave.js';
 import type { CheckedLaunchAsks } from './launchAsks.js';
-import { inheritedEnv, terminalEnv } from './terminalEnv.js';
+import { inheritedEnv, ownerEnv, terminalEnv } from './terminalEnv.js';
 import type { TerminalSession, TerminalSessions } from './terminalSessions.js';
 import { answerTrustPrompt, trustsDirectories } from './trustPrompt.js';
 
@@ -175,6 +175,7 @@ export function launchStandaloneAgent(
       : {}),
     // Where its session runs: a hook naming this folder is no move.
     cwd,
+    launchId: sessionId,
   });
   if (options.resume) {
     // Its history is the past: replaying it would resurrect finished tools.
@@ -203,7 +204,7 @@ export function launchStandaloneAgent(
       cwd,
       // The locale too (terminalEnv), here as well as in the PTY: a PTY host
       // started by an older server spawns with the env it is handed.
-      env: terminalEnv({ ...inheritedEnv(provider), ...launch.env }),
+      env: terminalEnv({ ...inheritedEnv(provider), ...launch.env, ...ownerEnv(sessionId) }),
       cols: options.cols,
       rows: options.rows,
     });
