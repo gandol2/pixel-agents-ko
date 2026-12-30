@@ -1,6 +1,18 @@
 # Teams, Teammates and background spawns
 
-The full reference (moved out of `CLAUDE.md`, which keeps a summary). The vocabulary (Lead, Teammate, Sub-agent) is `CONTEXT.md`'s; the record formats behind it are in `docs/research/claude-harness-spawn-formats.md`.
+The full reference, its summary first. The vocabulary (Lead, Teammate, Sub-agent) is `CONTEXT.md`'s; the record formats behind it are in `docs/research/claude-harness-spawn-formats.md`.
+
+## Summary
+
+Optional extension for CLIs that support team workflows (Claude Agent Teams today). Semantic queries (`discoverTeammates`, `getTeamMembers`, `getTeamMetadataForSession`, `extractTeammateNameFromEvent`, `isTeammateSpawnCall`) — providers choose their own storage strategy.
+
+- **Sub-agent vs Teammate is ONE rule**: a background spawn's sidecar `name` (`classifySpawn`). Named → a Teammate, its own seated character, the spawner badged Lead; unnamed → a Sub-agent, the Subtask sub-character, its transcript watched in a shadow `AgentStateStore` (`subagentWatch.ts`), never persisted.
+- **Claude 5 leads carry no team metadata**: the spawn's tool_result and the teammate's own session (own JSONL, own hooks) are the only signals. Every CLI run mints a fresh implicit team, so a resumed, tag-less lead latches to the newest spawn's team.
+- **A sidecar counts only when it matches a LIVE spawn of the lead** (tool id or task id), and a spawn whose call carries a `name` is never classified before its launch result lands.
+- **An interim notice ends nothing**: a background agent waiting on background work of its own gets completion-shaped notices each time it pauses; only the provider tells them apart (`TeamProvider.readSpawnNotices`).
+- **The webview's Subtask gate**: `agentToolStart` with `runInBackground=true` creates a Subtask sub-character only when the parent has no `teamName`; `subagentToolStart` creates one lazily when it is missing.
+
+## In full
 
 Optional extension for CLIs that support team workflows (Claude Agent Teams today). Semantic queries (`discoverTeammates`, `getTeamMembers`, `getTeamMetadataForSession`, `extractTeammateNameFromEvent`, `isTeammateSpawnCall`) — providers choose their own storage strategy.
 
@@ -27,3 +39,11 @@ The gate for both: the sidecar must match a LIVE spawn of the lead, by `toolUseI
 Teammate dismissal is driven by team config polling (`getTeamMembers(teamName)` is authoritative; members with `isActive: false` are treated as departed), by the teammate's own `sessionEnd` (own-session teammates), and by `sessionEnd` on the lead.
 
 **Subtle gate (the one that bit us recently)**: in `webview-ui/src/hooks/useExtensionMessages.ts`, `agentToolStart` with `runInBackground=true` only creates a Subtask sub-character when the **parent has no `teamName`**. With a team, `onTeammateDetected` creates the teammate instead (and the gate prevents a ghost sub-agent). Without a team, the teammate path never fires and the basic Subtask sub-character is the only visible representation. The gate's blind spot — a TEAMED lead's unnamed background spawn — is covered by `subagentToolStart` creating the sub-character lazily when it's missing (`addSubagent` is idempotent); the same lazy path recreates subs after a panel reload.
+
+## Lessons
+
+- **runInBackground sub-character gate**: in webview `agentToolStart`, `runInBackground=true` Agent tools are gated out of sub-character creation when the parent has a `teamName` (teammate path handles it). With no `teamName`, the gate must be bypassed so the basic Subtask sub-character still renders. `addSubagent` dedups via `subagentIdMap`, so the bypass is safe even if a teammate is detected later. `subagentToolStart` creates the sub lazily when it's missing — covering teamed leads' unnamed background spawns and post-reload recreation.
+
+## Key decisions
+
+- **TeamProvider** as optional extension. Claude Agent Teams is the only implementation.

@@ -1,6 +1,20 @@
 # Characters
 
-The full reference (moved out of `CLAUDE.md`, which keeps a summary).
+The full reference, its summary first.
+
+## Summary
+
+The Characters view (bottom toolbar button; phone: next to Settings) designs the cast. The character model (art, slot table, renderer, colour maths, sheet geometry, profile edits) is pure core (`core/src/characters/`), so the server draws characters too (`server/src/characterArt.ts`); the webview keeps only its loader and the UI. `characterRenderer.test.ts` pins the six default sheets pixel for pixel.
+
+- **Profile**: a permanent `id`, one wardrobe part id per slot, colours, pixel edits, eyes. Format `v: 35`; `migrateCharacterProfile` brings any older one up in one pass. ONE deep validator, `parseCharacterProfiles`, on server and webview.
+- **Wardrobe art**: one finished, uncoloured 128×96 PNG per part in `core/src/characters/art/`. Adding a part = its PNG + its line in `wardrobe.json`; `decodeWardrobe` fails loudly on a mismatch. Inlined into the webview bundle, copied to `dist/assets/wardrobe/` for the server.
+- **Slot table** (`slots.ts`): a piece is defined once, in `LAYERS`; everything else is derived.
+- **Cast** (`cast.ts` `CastStore`): the view edits a **draft**; nothing reaches the server until Save (`saveCharacterProfiles` with a `saveId`, answered by `characterProfilesLoaded`). The server owns the list.
+- **Custom items**: a worn piece saved as a `WardrobeItem` (`wardrobe-items.json`), worn like a built-in part.
+- **Agents' edits** go through the same commit as Save and wait while a draft is dirty.
+- **Dress code** (`dressCode.ts`): while the cast holds a rank sample (팀장 / 팀원 / 알바), an agent's Nickname picks its character, on every launch, resume and rename; the office draws it with its Area's colour as skin and, on a sample, its model's colour as hat. The profiles are never written.
+
+## In full
 
 The Characters view (bottom toolbar button; phone: next to Settings) designs the cast. Desktop: a modal of three panes (roster | animated preview + export sheet | wardrobe tabs). Phones: a full-screen page (pinned preview, carousels, bottom dock). `characterRenderer.test.ts` pins the six default sheets to their reference renders pixel for pixel. The character model (art, slot table, renderer, colour maths, sheet geometry, repeat clothes, profile edits and randomize) is pure core (`core/src/characters/`), so the server draws characters too (`server/src/characterArt.ts`: the same art decoded with pngjs, `characterPreviewPng`; `characterArt.test.ts` holds it to the same pins); the webview keeps only its loader (`loadWardrobe.ts`) and the UI.
 

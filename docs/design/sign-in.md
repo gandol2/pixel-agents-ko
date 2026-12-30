@@ -1,6 +1,17 @@
 # Sign-in
 
-The full reference (moved out of `CLAUDE.md`, which keeps a summary).
+The full reference, its summary first.
+
+## Summary
+
+The Intro asks the server whether the CLI is signed in (`requestCliSignInStatus` → `cliSignInStatus`), and **the choices step cannot be reached while the CLI is installed and reports no login**. A missing CLI is not a signed-out one (`cliMissing`).
+
+- **One button** runs the provider's own login as a plain child process (`startCliSignIn`); a login belongs to the office that started it, one per provider.
+- **Two flows, chosen by where the office is, never by access**: on the host the CLI opens the browser and finishes with no code; elsewhere the office opens the page and the user pastes the code it ends on (`submitCliSignInCode`).
+- **Signed in is the CLI's word**: after a login ends, `status()` is asked again and only its answer counts. The code is never stored.
+- **The CLI's own first-run screens are not ours**; `pixel-agents --trust-directories` (off by default) answers its trust question for the agents the office launches.
+
+## In full
 
 A Claude Code with no login used to leave a new user with a mute Guide over a login screen in its terminal. Now the Intro asks the server (`requestCliSignInStatus` → `cliSignInStatus`, Claude: `claude auth status`) as it opens, and **the choices step cannot be reached while the CLI is installed and reports no login**: the tour gets a "Sign in to Claude Code" step (`IntroSignIn.tsx`) before it. A missing CLI is not a signed-out one (`cliMissing`): the install step covers it and asks again on Continue.
 

@@ -1,6 +1,19 @@
 # PC shells
 
-The full reference (`CLAUDE.md` keeps only the essentials). Why the PC is a manifest and not code: `docs/adr/0005`.
+The full reference, its summary first. Why the PC is a manifest and not code: `docs/adr/0005`.
+
+## Summary
+
+A PC opens a plain terminal on the host for the user (glossary: **PC shell**). It is built on the furniture contract (Asset System → **Interactive furniture**, `docs/adr/0005`): nothing names the PC, any furniture declaring the `terminal` panel does the same.
+
+- **One registry** for both surfaces, `server/src/pcShells.ts` `PcShellRegistry`, over a small backend each (standalone: the user's login shell on the agents' terminal sessions; VS Code: a transient integrated terminal), with ONE message handler, `handlePcShellMessage`.
+- **A shell is NOT an agent**: never in the store, so no provider, session, transcript, hooks, look, seat or gauge. It has its own id space (`isPcShellId`, read only at the wire and socket boundaries); the agents' terminal seam refuses shell ids. Agents reach shells only through the MCP's own shell tools (standalone only).
+- **Messages** (all privileged): `openPcShell { uid, directory? }` → `pcShellReady` or `pcShellRejected`; `closePcShell { id, confirmed? }` → closed, or `pcShellCloseQuestion` while a command runs (standalone; VS Code and Windows close at once). `pcShellsLoaded` is the whole list, to privileged offices only; a view-only office is told only `panelsInUse { uids }` (the PC lit, labelled "Busy").
+- **Folder** (`pcShellPlace.ts`): the named Directory (must be one of the piece's Area's), else the Area's single Directory, else the surface's default.
+- **A click** resolves through core's `pieceView`: the piece's live shell › the agent working at it › the Directory selector › a new shell. "Panel in use" is computed from the announced list, never stored in the layout.
+- **Lifetime**: a shell outlives its piece and its Directory (it stays as a card). Standalone saves live shells and reattaches them only under `--pty-host`; VS Code's end with the window. Deleting a PC in the layout editor closes its shell first; any other way a piece leaves the layout leaves the shell running.
+
+## In full
 
 A PC opens a plain terminal on the host for the user (glossary: **PC shell**; why the PC is a manifest and not code: `docs/adr/0005`). It is built on the furniture contract (`asset-system.md` → **Interactive furniture**), so nothing below names the PC: any furniture declaring the `terminal` panel does the same.
 

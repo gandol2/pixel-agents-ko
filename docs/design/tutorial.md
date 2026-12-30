@@ -1,6 +1,18 @@
 # Tutorial
 
-The full reference (moved out of `CLAUDE.md`, which keeps a summary). Why it is a real agent, asked for twice: `docs/adr/0004`.
+The full reference, its summary first. Why it is a real agent, asked for twice: `docs/adr/0004`.
+
+## Summary
+
+An optional hands-on tour on top of the Pixel Office MCP (glossary: **Tutorial**, **Quest**), offered at the Intro's end and from Settings → Help → Replay the Tutorial.
+
+- **The Guide is a real agent**: `startTutorial` launches a CLI session with the MCP, the Nickname `Guide`, the onboarding skill (written under `~/.pixel-agents/tutorial-plugin/`, for that session only), the provider's `autoPermissionMode` and `mostCapableModel`. A run is memory only and ends with the Guide or with Quit.
+- **Nothing launches before `startTutorial`**: on the yes the greeter walks to a free seat and sits, and the Guide then takes its look, seat and place.
+- **Quests** (`core/src/tutorial/quests.ts`, four, in any order): only the server completes one, by comparing the office's facts with the ones the run started from (`tutorialSightings.ts`). Anyone privileged may skip one.
+- **The Guide is never typed into**: it reads `tutorial` status every turn, which tells it what the user did.
+- **The checklist** (`tutorial/TutorialPanel.tsx`) shows each quest's state, top-right of the office while a run is under way.
+
+## In full
 
 An optional hands-on tour on top of the Pixel Office MCP (glossary: **Tutorial**, **Quest**; why it is shaped this way: `docs/adr/0004`).
 

@@ -1,6 +1,20 @@
 # Asset system
 
-The full reference (moved out of `CLAUDE.md`, which keeps a summary). For furniture authors: `docs/external-assets.md`. Why interactive furniture is a manifest: `docs/adr/0005`.
+The full reference, its summary first. For furniture authors: `docs/external-assets.md`. Why interactive furniture is a manifest: `docs/adr/0005`.
+
+## Summary
+
+- **Loading**: `esbuild.js` copies `webview-ui/public/assets/` → `dist/assets/`; PNG → pngjs → SpriteData (alpha ≥ 2 = visible).
+- **Furniture**: one folder per item under `assets/furniture/` with a `manifest.json` (sprites, rotation groups, on/off state groups, animation frames). String ids named `{BASE}[_{ORIENTATION}][_{STATE}]`; rotation and state groups are built from a shared `groupId`.
+- **Placement flags**: `isDesk`, `canPlaceOnSurfaces`, `canPlaceOnWalls`, `backgroundTiles`.
+- **Interactive furniture** (`core/src/furniture/`, `docs/adr/0005`): a manifest's optional `interactive` block (`agentUse`, `label`, `panel`, `states`, over a closed vocabulary of conditions), checked by ONE validator (`withInteractive`: a bad block is dropped with a warning and the furniture loads plain) and read through ONE rule set (`pieceRules.ts`). Nothing in the office or the server names the PC; a piece is a workstation only by `agentUse`, never by category.
+- **Workstations**: `pairWorkstations` pairs each seat with at most one workstation piece on the desk in front of it. The state a piece is shown in is render-time only; the saved layout is untouched. A work desk's chair and workstation are drawn only while an agent holds the seat (`deskEquipment.ts`, issuing what is missing): drawing only, never in the layout.
+- **Colorize** (`colorize.ts`): Colorize mode (floors, walls) or Adjust mode (the default for furniture).
+- **Walls**: `assets/walls/wall_N.png`, a 4-bit auto-tile mask computed at render time; `wall_1`…`wall_8` are generated (`scripts/generate-wall-sets.mjs`).
+- **Character sheets**: 128×96, 8 frames × 3 direction rows, sliced by ONE function (`sheetToDirectionSprites`); left is right flipped at runtime.
+- **Load order**: `characterProfilesLoaded` → `characterSpritesLoaded` → `floorTilesLoaded` → `wallTilesLoaded` → `furnitureAssetsLoaded` → `layoutLoaded`.
+
+## In full
 
 **Loading**: `esbuild.js` copies `webview-ui/public/assets/` → `dist/assets/`. Loader checks bundled path first, falls back to workspace root. PNG → pngjs → SpriteData (2D hex array, alpha≥2 = visible, `#RRGGBBAA` for semi-transparent). `loadDefaultLayout()` reads `assets/default-layout.json` as fallback for new workspaces.
 
@@ -33,3 +47,21 @@ The full reference (moved out of `CLAUDE.md`, which keeps a summary). For furnit
 **Character sprites**: composed in the webview from the character profiles (see `characters.md`), followed by `char_N.png` from external assets (`characterSpritesLoaded`; there are no bundled character PNGs). Each sheet 128×96: 8 frames × 16 px wide, 3 direction rows × 32 px tall. Row 0 = down, Row 1 = up, Row 2 = right. Frame order: walk1, walk2, walk3, type1, type2, read1, read2, seated (each animation's columns: `SHEET_FRAMES` in `core/src/assets/seatedFrame.ts`). The seated frame is derived from the typing frames by ONE recipe (`core/src/assets/seatedFrame.ts`), baked into every wardrobe PNG: front and back take the left half from type2 and the right half from type1 (each side's forward arm, the hand drawn in over the body; the typing frames mirror each other, so the pose is symmetric), the side view is type1 (its arm sits lower). A 112×96 `char_N.png` from before it gets the column derived on decode. Both the server's `char_N.png` decoding and the webview's composed sheets slice frames through ONE function, `core/src/assets/characterSheet.ts` `sheetToDirectionSprites`. Left = flipped right at runtime. A non-zero `repeat` swaps in the profile's sheet with its clothes recoloured (see `office-ui.md` → Palette assignment).
 
 **Load order**: `characterProfilesLoaded` → `characterSpritesLoaded` → `floorTilesLoaded` → `wallTilesLoaded` → `furnitureAssetsLoaded` → `layoutLoaded`.
+
+## Lessons
+
+- PNG→SpriteData: pngjs for RGBA buffer, alpha threshold 2 (`PNG_ALPHA_THRESHOLD`), supports `#RRGGBBAA` semi-transparent pixels.
+
+## Asset Pipeline (legacy tileset import)
+
+7-stage pipeline in `scripts/` for importing third-party tilesets (the bundled assets don't need this):
+
+1. `0-import-tileset.ts` — Interactive CLI wrapper
+2. `1-detect-assets.ts` — Flood-fill asset detection
+3. `2-asset-editor.html` — Browser UI for position/bounds editing
+4. `3-vision-inspect.ts` — Claude vision auto-metadata
+5. `4-review-metadata.html` — Browser UI for metadata review
+6. `5-export-assets.ts` — Export PNGs + `furniture-catalog.json`
+7. `asset-manager.html` — Unified editor (stages 2+4 combined), Save/Save As via File System Access API
+
+Supporting: `wall-tile-editor.html` (wall sprite editing), `jsonl-viewer.html` (transcript inspector).

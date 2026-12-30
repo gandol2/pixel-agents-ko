@@ -1,6 +1,19 @@
 # Layout editor
 
-The full reference (moved out of `CLAUDE.md`, which keeps a summary). The tool row's buttons and icons are in `office-ui.md` → "Layout editor's tool row".
+The full reference, its summary first. The tool row's buttons and icons are in `office-ui.md` → "Layout editor's tool row".
+
+## Summary
+
+Toggle via the "Layout" button. Tools: Select (default), Floor paint, Wall paint, Erase, Furniture place, the Copy tools (furniture, colour, wall, eyedropper) and section Select.
+
+- **The layout maths is pure**: `handleEditorTileAction` is a per-tool switch over pure functions (`editorActions.ts`, core's `layout/editOps`); the canvas only reports gestures, and hit-testing is ONE `furnitureAt`.
+- **Every edit goes through `commitLayout(layout, session)`**: edits sharing `editorState.undoSession` collapse into one undo entry (a stroke, a slider run, one section pick's restyles); 50 levels.
+- **Colour is baked per tile and per item** (`tileColors`, `wallSets`, `PlacedFurniture.color?`): the sliders only set the brush, or restyle what is selected.
+- **Desks carry their riders, and a selection acts as one group**: move, rotate, copy and delete take the whole group, which must fit or nothing happens.
+- **Erase sets tiles to VOID and deletes the furniture under the stroke**; a ghost border grows the grid one tile at a time (default 20×11, max 64×64).
+- **Layout model**: `{ version: 1, cols, rows, tiles, furniture, tileColors?, wallSets? }`, persisted by a debounced `saveLayout` → `~/.pixel-agents/layout.json`.
+
+## In full
 
 Toggle via "Layout" button. Tools: SELECT (default), Floor paint, Wall paint, Erase (set tiles to VOID), Furniture place, Furniture Copy (`FURNITURE_PICK`: type + colour off a placed item), colour Copy (`COLOR_PICK`: colour only), Eyedropper (floor/wall), wall Copy (`WALL_PICK`: set + colour off a wall), section Select (`FLOOR_SECTION` / `WALL_SECTION`). `handleEditorTileAction` is a per-tool switch; the layout maths lives in pure `editorActions.ts` functions. Clicks on placed items (select, drag) never reach it — the canvas resolves them.
 
@@ -25,3 +38,7 @@ Toggle via "Layout" button. Tools: SELECT (default), Floor paint, Wall paint, Er
 **Layout model**: `{ version: 1, cols, rows, tiles: TileType[], furniture: PlacedFurniture[], tileColors?: ColorValue[], wallSets?: (number | null)[] }` (`wallSets`: each wall tile's set, parallel to `tiles`; null/absent = set 0, so older layouts keep their walls; cleared when a tile stops being a wall, shifted by `expandLayout`). Grid dimensions are dynamic. Persisted via debounced saveLayout message → `writeLayoutToFile()` → `~/.pixel-agents/layout.json`.
 
 **Look-alike Areas**: an Area whose colour is hard to tell from another's (`core/src/layout/areaColors.ts` `similarArea`) names that one on its card in the toolbar, since an Area's colour is its agents' skin (`characters.md` → Dress code). A warning only: nothing is refused.
+
+## Lessons
+
+- OfficeCanvas selection changes are imperative (`editorState.selectedFurnitureUid`); must call `onEditorSelectionChange()` to trigger React re-render for toolbar.
