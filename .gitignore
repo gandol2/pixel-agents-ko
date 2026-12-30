@@ -33,7 +33,8 @@ PixelAgents*.exe
 !.env.example
 
 # Project-specific
-.claude
+.claude/*
+!.claude/rules/
 .mcp.json
 /sprites-export
 .vercel/

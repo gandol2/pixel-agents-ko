@@ -226,7 +226,7 @@ export function dispatchMockMessages(): void {
     window.dispatchEvent(new MessageEvent('message', { data }));
   }
 
-  // Must match the load order defined in CLAUDE.md:
+  // Must match the load order defined in docs/design/asset-system.md:
   // characterProfilesLoaded -> characterSpritesLoaded -> floorTilesLoaded -> wallTilesLoaded
   //   -> carpetTilesLoaded -> furnitureAssetsLoaded -> layoutLoaded
   dispatch({ type: 'characterProfilesLoaded', profiles: DEFAULT_CHARACTER_PROFILES });

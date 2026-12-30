@@ -122,7 +122,8 @@ Rules for a correct test:
 
 ## What to read before adding a test
 
-- `pixel-agents/CLAUDE.md` — architecture and message protocol
+- `pixel-agents/CLAUDE.md` — architecture
+- `pixel-agents/docs/design/protocol.md` — message protocol
 - `pixel-agents/e2e/fixtures/pixel-agents.ts` — fixture lifecycle
 - `pixel-agents/e2e/helpers/` — every helper, especially `hooks.ts`, `mock-claude.ts`, `office.ts`, `webview.ts`
 

@@ -11,7 +11,7 @@ import type { PcShell } from './messages.js';
 export type { PcShell };
 
 /**
- * A PC shell as a surface saves it beside its agents (CLAUDE.md → Persistence):
+ * A PC shell as a surface saves it beside its agents (docs/design/persistence.md):
  * what offices are told, and the folder it started in. Saved so a shell whose
  * terminal outlived the server (the PTY host) comes back under the same id.
  */

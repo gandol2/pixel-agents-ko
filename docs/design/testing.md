@@ -2,6 +2,8 @@
 
 The suites, how to run them, and the rules a test follows (moved out of `CLAUDE.md`).
 
+Three tiers, each with its own framework.
+
 ## Server unit/integration (Vitest)
 
 `server/__tests__/` covers the shared runtime, persistence, providers, HTTP/WebSocket server, CLI, diagnostics, asset reloads, and the e2e scenario runner. Representative suites include:

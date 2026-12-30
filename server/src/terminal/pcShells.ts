@@ -203,7 +203,7 @@ function ps(args: string[]): Promise<string | null> {
  * foreground process group (`tpgid`) is the shell's own while it waits at its
  * prompt, a command's while one runs. A probe that can't answer counts as
  * running (asking costs a click; guessing idle could kill a build). Windows
- * has no such probe: its shells close at once (CLAUDE.md → PC shells).
+ * has no such probe: its shells close at once (docs/design/pc-shells.md).
  */
 export const foregroundOf: ForegroundProbe = async (shellPid) => {
   if (process.platform === 'win32') return null;
