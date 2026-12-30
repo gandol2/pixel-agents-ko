@@ -179,6 +179,7 @@ describe('the tutorial (composed server, the Guide in a PTY)', () => {
     expect((await client.listTools()).tools.map((t) => t.name).sort()).toEqual([
       'get_layout',
       'list_catalog',
+      'list_external_assets',
       'picture_layout',
       'tutorial',
     ]);

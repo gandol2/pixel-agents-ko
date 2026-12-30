@@ -22,6 +22,7 @@ import {
   userDirectoryDefaults,
   writeUserDirectories,
 } from '../directories.js';
+import type { ExternalAssets } from '../externalAssets.js';
 import type { AgentTerminals } from '../terminal/agentTerminals.js';
 import { Tutorial, type TutorialSurface } from '../tutorial/tutorial.js';
 import { GUIDE_FALLBACK_NAME, TUTORIAL_PREAPPROVED_TOOLS } from '../tutorial/tutorialCopy.js';
@@ -34,6 +35,7 @@ import { createAgentsView } from './agentsView.js';
 import { createCharacterEdits } from './characterEdits.js';
 import { createCharacterOps } from './charactersView.js';
 import { createDirectoryOps, officeDirectoryList } from './directoryOps.js';
+import { createExternalAssetOps } from './externalAssetOps.js';
 import { createLayoutEdits } from './layoutEdits.js';
 import { createLayoutOps, officeAssets } from './layoutOps.js';
 import { createLayoutPictures } from './layoutPictures.js';
@@ -71,6 +73,8 @@ export interface OfficeMcpSurface {
   /** Its PC shells, where their terminals can be read and written (standalone).
    *  Absent: the PC shell tools aren't offered. */
   pcShells?: McpPcShells;
+  /** Its external assets' owner. Absent: the external asset tools aren't offered. */
+  externalAssets?: ExternalAssets;
   /** How it launches the tutorial's Guide and ends it. Absent: the
    *  Intro never offers the tutorial here. */
   tutorial?: TutorialSurface;
@@ -278,6 +282,9 @@ export function composeOfficeMcp(surface: OfficeMcpSurface): OfficeMcpFeature {
     visits,
     characters: createCharacterOps(facts, userDirectoryDefaults, characterEdits),
     directories,
+    ...(surface.externalAssets
+      ? { externalAssets: createExternalAssetOps(facts, surface.externalAssets) }
+      : {}),
     tutorial,
     // launch_agent's launch gives the agent this MCP, like any other launch.
     ...(launch ? { launch: createLaunching(facts, (request) => launch(request, officeMcp)) } : {}),

@@ -21,6 +21,7 @@ import type { CatalogSource } from '../../core/src/layout/index.js';
 import type { TerminalHandle } from '../../core/src/terminalAdapter.js';
 import type { AgentStateStore } from '../../server/src/agentStateStore.js';
 import { writeAreaMappings } from '../../server/src/configPersistence.js';
+import type { ExternalAssets } from '../../server/src/externalAssets.js';
 import { writeLayoutToFile } from '../../server/src/layoutPersistence.js';
 import { composeOfficeMcp, type OfficeMcpFeature } from '../../server/src/mcp/composeOfficeMcp.js';
 import { turnGuard } from '../../server/src/mcp/messaging.js';
@@ -44,6 +45,8 @@ export interface VscodeOfficeMcpDeps {
   places: OfficePlaceFacts;
   /** The loaded assets, or null before they are. */
   assets(): VscodeOfficeAssets | null;
+  /** The window's external assets' owner: the external asset tools'. */
+  externalAssets?: ExternalAssets;
   /** Re-send the Directories and the roster's recency (an agent's Character edit moved them). */
   characterRefsChanged(): void;
   /** How this window launches the tutorial's Guide and ends it. */
@@ -79,6 +82,7 @@ export function createVscodeOfficeMcp(deps: VscodeOfficeMcpDeps): OfficeMcpFeatu
     },
     terminals,
     deliveryGuard: turnGuard(store, claudeProvider),
+    externalAssets: deps.externalAssets,
     tutorial: deps.tutorial,
   });
 }

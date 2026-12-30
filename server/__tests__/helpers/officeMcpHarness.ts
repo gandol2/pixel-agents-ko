@@ -687,6 +687,17 @@ export function useStandaloneOffice(options: StandaloneOfficeOptions = {}): Stan
       providers: hookProviders,
       ...(options.foreground ? { foreground: options.foreground } : {}),
     });
+    // As cli.ts: the external assets' one owner, the cache every connect reads
+    // updated in place after each change.
+    let assetCache: AssetCache | undefined;
+    const assets = new ExternalAssets({
+      assetsRoot: () => BUNDLED,
+      ...(options.pickExternalAsset ? { pick: options.pickExternalAsset } : {}),
+      broadcast: (message) => store.broadcast(message),
+      changed: (loaded) => {
+        if (assetCache) Object.assign(assetCache, loaded);
+      },
+    });
     officeMcp = composeOfficeMcp({
       facts: {
         ...places,
@@ -727,6 +738,7 @@ export function useStandaloneOffice(options: StandaloneOfficeOptions = {}): Stan
         : {}),
       // As cli.ts: the PC shell tools over this office's shells.
       pcShells,
+      externalAssets: assets,
       ...(options.tutorial
         ? {
             tutorial: standaloneTutorialSurface(
@@ -749,17 +761,9 @@ export function useStandaloneOffice(options: StandaloneOfficeOptions = {}): Stan
       officeMcp.charactersChanged();
     }, store);
     pcShells.restore();
-    // As cli.ts: the one load of the bundled and external assets, the cache
-    // every connect reads updated in place after each change.
+    // As cli.ts: the one load of the bundled and external assets.
     externalAssets = undefined;
-    let assetCache: AssetCache | undefined;
     if (options.externalAssets) {
-      const assets = new ExternalAssets({
-        assetsRoot: () => BUNDLED,
-        ...(options.pickExternalAsset ? { pick: options.pickExternalAsset } : {}),
-        broadcast: (message) => store.broadcast(message),
-        changed: (loaded) => Object.assign(assetCache!, loaded),
-      });
       assetCache = await buildAssetCache(BUNDLED, await assets.load());
       externalAssets = assets;
     }

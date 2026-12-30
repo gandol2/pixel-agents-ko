@@ -3,7 +3,8 @@
  * the MCP module (route, tokens, tool table) and the runtime, split by
  * capability (OfficeCapabilities). composeOfficeMcp.ts builds them from the
  * surface's office facts — one module per capability (agentsView, layoutOps,
- * messaging, visitsOps, charactersView, directoryOps, lifecycle, pcShellOps) — and tools only ever call these, never the
+ * messaging, visitsOps, charactersView, directoryOps, lifecycle, pcShellOps,
+ * externalAssetOps) — and tools only ever call these, never the
  * store or the runtime directly.
  *
  * A later tool that needs a new operation adds it HERE (typed in office
@@ -11,7 +12,8 @@
  */
 
 import type { FurnitureCatalog, OfficeLayout } from '../../../core/src/layout/index.js';
-import type { AgentMessageShow, TileRect } from '../../../core/src/messages.js';
+import type { AgentMessageShow, ExternalAsset, TileRect } from '../../../core/src/messages.js';
+import type { LinkOutcome } from '../externalAssets.js';
 import type { MessageKey, ShellKey, TypedInput } from '../terminal/agentTerminals.js';
 import type { LaunchAsks } from '../terminal/launchAsks.js';
 import type { TutorialSkipOutcome, TutorialView } from '../tutorial/tutorial.js';
@@ -241,6 +243,24 @@ export interface DirectoryOps {
   editDirectories(ops: readonly DirectoryOp[]): DirectoryEditOutcome;
 }
 
+/** External assets (list_external_assets, edit_external_assets): what Settings →
+ *  External assets does with folders on the host, but importing (externalAssetOps.ts). */
+export interface ExternalAssetOps {
+  listExternalAssets(): readonly ExternalAsset[];
+  /** Link a pack, one furniture or one image on the host, in place. */
+  link(path: string): Promise<LinkOutcome>;
+  /** Forget a linked one, by id or path; its files stay. */
+  unlink(ref: string): Promise<ExternalAssetUnlinkOutcome>;
+  /** Read one's files again (by id or path), or every one's. */
+  reload(ref?: string): Promise<ExternalAssetReloadOutcome>;
+}
+
+/** `undrawn`: furniture types still placed in the layout that nothing draws any more. */
+export type ExternalAssetUnlinkOutcome =
+  { ok: true; asset: ExternalAsset; undrawn: string[] } | { ok: false; reason: string };
+export type ExternalAssetReloadOutcome =
+  { ok: true; assets: readonly ExternalAsset[] } | { ok: false; reason: string };
+
 /** Launching agents (launch_agent): a surface that can tell when its CLI joined. */
 export interface Launching {
   /** Launch an agent (or resume a conversation) the way the office's drawer and
@@ -329,6 +349,7 @@ export interface OfficeCapabilities {
   visits: VisitOps;
   characters: CharacterOps;
   directories: DirectoryOps;
+  externalAssets: ExternalAssetOps;
   launch: Launching;
   close: Closing;
   shells: PcShellOps;
@@ -345,7 +366,7 @@ export type OfficeOperations = Pick<
   OfficeCapabilities,
   'agents' | 'layout' | 'messaging' | 'visits' | 'characters' | 'directories' | 'tutorial'
 > &
-  Partial<Pick<OfficeCapabilities, 'launch' | 'close' | 'shells'>>;
+  Partial<Pick<OfficeCapabilities, 'externalAssets' | 'launch' | 'close' | 'shells'>>;
 
 // ── Launch (launch_agent) ───────────────────────────────────
 

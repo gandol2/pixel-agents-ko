@@ -20,6 +20,8 @@ Open **Settings → External assets**.
 - **Reload All Assets** reads every asset again, so an edit to your files reaches the office without a restart. Each entry has its own **Reload** too.
 - **Remove** forgets the entry. A linked asset's files stay exactly where they are. An imported asset's copy is deleted — the tab says so and asks **Delete** first. Furniture already placed from it shows as any furniture whose art is missing does.
 
+Agents can link, unlink and reload too, with the Pixel Office MCP's `edit_external_assets` (`list_external_assets` shows the entries). They cannot import, nor remove an imported asset.
+
 Each entry shows:
 
 - its name (a folder's name; an image's folder and file, as `whiskers/pet.png`) and **full path**, and what it is: **linked pack**, **linked furniture**, **linked image**, or **imported** pack, furniture or image;

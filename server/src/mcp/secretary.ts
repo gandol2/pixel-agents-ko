@@ -76,6 +76,8 @@ export const TEAM_TOOLS: ReadonlySet<string> = new Set([
   'list_wardrobe',
   'edit_characters',
   'undo_character_edit',
+  'list_external_assets',
+  'edit_external_assets',
 ]);
 
 /** What the office's own agents have besides: walking a character over, and reading the tutorial. */

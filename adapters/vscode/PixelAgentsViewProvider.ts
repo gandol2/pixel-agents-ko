@@ -284,6 +284,7 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
       sendText: (terminal, text) => terminalAdapter.sendText(terminal, text),
       places,
       assets: () => this.officeAssets,
+      externalAssets: this.externalAssets,
       characterRefsChanged: () => {
         this.sendDirectories();
         this.sendOrBuffer(recentCharactersMessage());

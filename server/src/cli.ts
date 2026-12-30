@@ -481,6 +481,8 @@ async function main(): Promise<void> {
       close: (id) => closeStandaloneAgent(ptyManager, runtime, id),
       // The PC shell tools: this host's shells, read and written through their registry.
       pcShells,
+      // The external asset tools: the same owner Settings drives.
+      externalAssets,
       // The tutorial: the Guide launched into the start Directory, ended as its card's ×.
       tutorial: standaloneTutorialSurface(
         {

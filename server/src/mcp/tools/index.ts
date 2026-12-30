@@ -3,6 +3,7 @@ import { closeAgent } from './closeAgent.js';
 import { closePcShell } from './closePcShell.js';
 import { editCharacters } from './editCharacters.js';
 import { editDirectories } from './editDirectories.js';
+import { editExternalAssets } from './editExternalAssets.js';
 import { editLayout } from './editLayout.js';
 import { getFeatureGuide } from './getFeatureGuide.js';
 import { getLayout } from './getLayout.js';
@@ -11,6 +12,7 @@ import { listAgents } from './listAgents.js';
 import { listCatalog } from './listCatalog.js';
 import { listCharacters } from './listCharacters.js';
 import { listDirectories } from './listDirectories.js';
+import { listExternalAssets } from './listExternalAssets.js';
 import { listPcShells } from './listPcShells.js';
 import { listWardrobe } from './listWardrobe.js';
 import { openPcShell } from './openPcShell.js';
@@ -51,6 +53,8 @@ export const OFFICE_TOOLS: readonly OfficeTool[] = [
   editLayout,
   pictureLayout,
   undoLayoutEdit,
+  listExternalAssets,
+  editExternalAssets,
   getFeatureGuide,
   tutorial,
 ];

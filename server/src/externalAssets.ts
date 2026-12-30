@@ -68,7 +68,7 @@ import {
   NOTHING_RECOGNISED,
 } from './externalAssetShape.js';
 import { setExternalCharacterCount } from './paletteAssigner.js';
-import { exists } from './pathKey.js';
+import { exists, pathsMatch } from './pathKey.js';
 
 /** The art external assets add to, as the office is sent it. */
 export interface OfficeAssets {
@@ -77,6 +77,13 @@ export interface OfficeAssets {
   characters: LoadedCharacterSprites;
   pets: LoadedPetSprites | null;
 }
+
+/** What linking a path came to: the asset as listed (`already`: it was linked before, nothing changed). */
+export type LinkOutcome =
+  { ok: true; asset: ExternalAsset; already: boolean } | { ok: false; reason: string };
+
+/** What unlinking came to: the asset that was listed. */
+export type UnlinkOutcome = { ok: true; asset: ExternalAsset } | { ok: false; reason: string };
 
 /** What a surface brings to its external assets. */
 export interface ExternalAssetsSurface {
@@ -93,6 +100,8 @@ export interface ExternalAssetsSurface {
    *  MCP's catalogue), before any office is told. */
   changed?(assets: OfficeAssets): void;
 }
+
+const NOT_SAVED = "The office's settings file could not be written: nothing was changed";
 
 /** A range of positions in a list the office is sent. */
 function positions(from: number, count: number): number[] {
@@ -168,7 +177,13 @@ export class ExternalAssets {
         // The picker first, outside the queue: while its dialog is open no
         // other change waits behind it.
         this.withChosenPath(msg, 'link', (typed) => {
-          this.enqueue(() => this.addLinked(typed, send));
+          this.enqueue(async () => {
+            const outcome = await this.addLinked(typed);
+            // To its sender alone; nothing is saved.
+            if (!outcome.ok)
+              send({ type: 'externalAssetRejected', path: typed, reason: outcome.reason });
+            else if (outcome.already) send({ ...this.message() });
+          });
         });
         return true;
       case 'importExternalAsset':
@@ -198,15 +213,58 @@ export class ExternalAssets {
         });
         return true;
       case 'reloadExternalAssets':
-        this.enqueue(async () => {
-          if (typeof msg.id === 'string') this.loads.delete(msg.id);
-          else this.loads.clear();
-          await this.changed();
-        });
+        this.enqueue(() => this.reloadNow(typeof msg.id === 'string' ? msg.id : undefined));
         return true;
       default:
         return false;
     }
+  }
+
+  /** The assets as last loaded, in list order. */
+  assetList(): readonly ExternalAsset[] {
+    return this.list;
+  }
+
+  /** Link the path on the host as the office's own add does, and say how it
+   *  went once its art is loaded and sent (the Pixel Office MCP). */
+  link(typed: string): Promise<LinkOutcome> {
+    return this.run(() => this.addLinked(typed));
+  }
+
+  /** Forget the linked asset of this id: its files are never touched. An
+   *  imported one is refused: removing it deletes the office's copy, which is
+   *  the user's to do in Settings. */
+  unlink(id: string): Promise<UnlinkOutcome> {
+    return this.run(async () => {
+      const cfg = readConfig();
+      const entry = cfg.externalAssets.find((e) => e.id === id);
+      const asset = this.list.find((a) => a.id === id);
+      if (!entry || !asset) return { ok: false, reason: `No external asset has the id ${id}` };
+      if (entry.origin !== 'linked') {
+        return {
+          ok: false,
+          reason:
+            'It is imported: removing it deletes the copy the office keeps, so only the user can, ' +
+            'in Settings → External assets',
+        };
+      }
+      cfg.externalAssets = cfg.externalAssets.filter((e) => e !== entry);
+      if (!writeConfig(cfg)) return { ok: false, reason: NOT_SAVED };
+      console.log(`[Pixel Agents] External asset unlinked: ${entry.path}`);
+      await this.changed();
+      return { ok: true, asset };
+    });
+  }
+
+  /** Read one asset's files again, or every one's; resolves once the art is sent. */
+  reload(id?: string): Promise<void> {
+    return this.run(() => this.reloadNow(id));
+  }
+
+  private async reloadNow(id?: string): Promise<void> {
+    if (id !== undefined) this.loads.delete(id);
+    else this.loads.clear();
+    await this.changed();
   }
 
   /** `use` the path an add names: the one typed (at once, so it joins the
@@ -249,21 +307,18 @@ export class ExternalAssets {
   }
 
   /** Link the path `typed` names (a change: run in turn with the others). */
-  private async addLinked(
-    typed: string,
-    send: (message: Record<string, unknown>) => void,
-  ): Promise<void> {
+  private async addLinked(typed: string): Promise<LinkOutcome> {
     const assetPath = normalizePath(typed);
-    if (readConfig().externalAssets.some((e) => e.origin === 'linked' && e.path === assetPath)) {
-      send({ ...this.message() });
-      return;
-    }
+    // One folder however it is spelled (Windows: slashes, letter case).
+    const linked = readConfig().externalAssets.find(
+      (e) => e.origin === 'linked' && pathsMatch(e.path, assetPath),
+    );
+    const known = linked && this.list.find((a) => a.id === linked.id);
+    if (known) return { ok: true, asset: known, already: true };
     const shape = await detectExternalAsset(assetPath, 'link');
     if ('refused' in shape) {
-      // To its sender alone; nothing is saved.
       console.log(`[Pixel Agents] External asset refused: ${assetPath}: ${shape.refused}`);
-      send({ type: 'externalAssetRejected', path: typed, reason: shape.refused });
-      return;
+      return { ok: false, reason: shape.refused };
     }
     const cfg = readConfig();
     const entry: ExternalAssetEntry = {
@@ -272,10 +327,15 @@ export class ExternalAssets {
       origin: 'linked',
       path: assetPath,
     };
-    cfg.externalAssets.push(entry);
-    writeConfig(cfg);
+    // Listed on disk but not loaded yet (the file edited by hand): loaded now.
+    if (!linked) {
+      cfg.externalAssets.push(entry);
+      if (!writeConfig(cfg)) return { ok: false, reason: NOT_SAVED };
+    }
     console.log(`[Pixel Agents] External asset linked: ${assetPath}`);
     await this.changed();
+    const asset = this.list.find((a) => a.id === (linked ?? entry).id);
+    return asset ? { ok: true, asset, already: false } : { ok: false, reason: NOT_SAVED };
   }
 
   /**
