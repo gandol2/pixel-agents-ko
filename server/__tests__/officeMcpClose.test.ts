@@ -287,6 +287,33 @@ describe('Pixel Office MCP: close_agent', () => {
 
   // ── list_agents' status, hooks alone ────────────────────────
 
+  it('knows a session told by hooks alone (no transcript) by its session id, from arrival to end', async () => {
+    const { client } = await launch();
+    h.runtime.watchAllSessions.current = true;
+    const session_id = '01a2c530-3d16-7606-8552-bc218a2d9788';
+    const mine = async () => (await listed(client)).find((a) => a.session_id === session_id);
+    const post = (event: Message) =>
+      fetch(`http://127.0.0.1:${h.port}/api/hooks/claude`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${h.token}` },
+        body: JSON.stringify({ session_id, cwd: h.workspace, ...event }),
+      });
+
+    // A start alone may be a session that never does anything: no character yet.
+    await post({ hook_event_name: 'SessionStart', source: 'startup' });
+    expect(await mine()).toBeUndefined();
+    await post({ hook_event_name: 'Stop' });
+    expect(await mine()).toMatchObject({ transcript_path: '', status: 'done', lead_id: null });
+
+    await post({ hook_event_name: 'PreToolUse', tool_name: 'codex', tool_use_id: 't1' });
+    expect(await mine()).toMatchObject({ status: 'active' });
+    await post({ hook_event_name: 'Stop' });
+    expect(await mine()).toMatchObject({ status: 'done' });
+
+    await post({ hook_event_name: 'SessionEnd', reason: 'exit' });
+    expect(await mine()).toBeUndefined();
+  });
+
   it("reads a hook-driven agent's status as the offices are told it", async () => {
     const { id, client } = await launch();
     const status = async () => (await listed(client)).find((a) => a.id === id)!.status;

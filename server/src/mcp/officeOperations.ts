@@ -56,6 +56,9 @@ export interface OfficeAgent {
   context: { leftShare: number; usedTokens: number; windowTokens: number } | null;
   /** Its conversation's title, as the CLI titles it; null until it has one. */
   conversationTitle: string | null;
+  /** Its CLI session's id: the one name an agent without a transcript is known by outside. */
+  sessionId: string;
+  /** Its transcript, or '' for one known by hook events alone (no transcript of ours to read). */
   transcriptPath: string;
   /** Its Lead, when it is a Teammate. */
   leadId: number | null;

@@ -164,6 +164,7 @@ export function createAgentsView(
           subagentsRunning: subagentsRunning(agent),
           context: contextOf(agent),
           conversationTitle: titleOf(agent),
+          sessionId: agent.sessionId,
           transcriptPath: agent.jsonlFile,
           leadId: agent.leadAgentId ?? null,
           teammates,

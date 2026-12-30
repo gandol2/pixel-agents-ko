@@ -19,6 +19,7 @@ function describeAgent(agent: OfficeAgent, caller: number): Record<string, unkno
       window_tokens: agent.context.windowTokens,
     },
     conversation_title: agent.conversationTitle,
+    session_id: agent.sessionId,
     transcript_path: agent.transcriptPath,
     lead_id: agent.leadId,
     teammates: agent.teammates,
@@ -38,7 +39,7 @@ export const listAgents = defineTool({
     'List every agent in the Pixel Agents office (you included, marked `you: true`): id, nickname, ' +
     'Directory and working directory, Worktree, status (active / done / waiting for input / ' +
     'permission request), current activity, sub-agents running, context left, conversation title, ' +
-    'transcript path, lead and teammates, seat (with its tile and Area), whether it is at its desk ' +
+    'session id, transcript path, lead and teammates, seat (with its tile and Area), whether it is at its desk ' +
     'or on a visit (`visit`: the tile it was sent to, its facing, and whether it stays), character, ' +
     'whether it can be messaged (has a terminal of this office), and `session_name`: the name ' +
     "its CLI's own messaging between running sessions reaches it by (the address to give your " +
